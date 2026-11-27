@@ -98,7 +98,7 @@ pub struct Overlap {
 
 pub struct EditKey(String);
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, sqlx::Type)]
 pub struct EditKeyHash([u8; 32]);
 
 impl EditKey {

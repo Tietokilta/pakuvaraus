@@ -19,7 +19,8 @@ CREATE TABLE reservations (
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     username TEXT NOT NULL UNIQUE,
-    password TEXT NOT NULL
+    password TEXT NOT NULL,
+    ical_magic_key BYTEA
 );
 
 insert into users (username, password)

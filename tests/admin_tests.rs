@@ -1,9 +1,9 @@
-use axum_test::TestServer;
 use pakuvaraus::{
     auth::register_user::register_user,
     domain::Username,
     reservation::{
         add_reservation_db::add_reservation, get_reservations_db::get_reservation_by_id,
+        types::EditKey,
     },
     user::get_users_db::get_user_by_id,
 };
@@ -165,6 +165,7 @@ async fn remove_reservation_works(pool: PgPool) {
     let reservation = add_reservation(
         &pool,
         &serde_json::from_value(valid_create_reservation_json()).unwrap(),
+        EditKey::new().hash(),
     )
     .await
     .expect("adding reservation to db to work");
@@ -223,4 +224,16 @@ async fn unauthorized_admin_access_blocked(pool: PgPool) {
                 .starts_with("/login")
         );
     }
+}
+
+#[sqlx::test]
+async fn admin_ical_endpoint_works(pool: PgPool) {
+    let (server, _) = common::create_authed_test_server(pool.clone()).await;
+    let reservation = add_reservation(
+        &pool,
+        &serde_json::from_value(valid_create_reservation_json()).unwrap(),
+        EditKey::new().hash(),
+    )
+    .await
+    .expect("adding reservation to db to work");
 }

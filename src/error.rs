@@ -16,6 +16,8 @@ pub enum AppError {
     NotFound,
     #[error("{0}")]
     Conflict(&'static str),
+    #[error("unauthorized")]
+    Unauthorized,
 
     // Server errors
     #[error("an error occured with the database")]
@@ -56,6 +58,7 @@ impl AppError {
         match self {
             Self::InvalidCredentials => StatusCode::UNAUTHORIZED,
             Self::NotFound => StatusCode::NOT_FOUND,
+            Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Sqlx(_) | Self::Anyhow(_) | Self::Askama(_) | Self::Email(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
