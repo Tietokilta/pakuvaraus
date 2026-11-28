@@ -1,0 +1,80 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Helsinki",
+  "schedule": ["before 6am on monday"],
+  "semanticCommits": "enabled",
+  "labels": ["dependencies"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
+  "platformAutomerge": false,
+  "nix": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    {
+      "description": "Semver-compatible, also on 0.x. Every PR runs nix flake check, which builds the crate and runs the integration tests against Postgres. Merging to main deploys, and main has no required checks, so Renovate merges only after it sees every check pass",
+      "matchUpdateTypes": ["patch", "digest", "pinDigest", "lockFileMaintenance"],
+      "automerge": true
+    },
+    {
+      "description": "Minor bumps are compatible only from 1.0 on",
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentVersion": "!/^v?0\\./",
+      "automerge": true
+    },
+    {
+      "description": "Lock file maintenance has no release dates, so the release-age check would stay pending forever",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "flake.nix does not pin the inputs to a rev, so Renovate moves them only through lock file maintenance (nix flake update). Keep that apart from Cargo.lock, so that a broken nixos-unstable does not hold back the crates. nixpkgs also provides the Docker image's runtime libraries, so this is how they get security fixes",
+      "matchManagers": ["nix"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "branchTopic": "flake-lock-maintenance",
+      "commitMessageAction": "Update flake inputs"
+    },
+    {
+      "description": "Flake inputs move only through lock file maintenance",
+      "matchManagers": ["nix"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
+    },
+    {
+      "description": "typst, typst-pdf, typst-assets and typst-layout only compile against the same release",
+      "matchPackageNames": ["typst", "typst-pdf", "typst-assets", "typst-layout"],
+      "groupName": "typst"
+    },
+    {
+      "description": "axum-extra, axum-login, axum-messages and tower-sessions build against one axum release, and axum-test supports one axum version",
+      "matchPackageNames": [
+        "axum",
+        "axum-extra",
+        "axum-login",
+        "axum-messages",
+        "axum-test",
+        "tower-sessions"
+      ],
+      "groupName": "axum"
+    },
+    {
+      "description": "Group GitHub Actions updates (majors stay separate); release.yml publishes the image and deploys to Azure, which PR checks never run, so review it",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "automerge": false
+    }
+  ]
+}
