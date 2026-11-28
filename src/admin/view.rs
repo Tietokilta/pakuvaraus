@@ -1,21 +1,5 @@
-use chrono::DateTime;
-use chrono::Utc;
-
 use crate::reservation::types::{Overlap, Reservation};
-
-//Helper
-
-fn format_time(dt: DateTime<Utc>) -> String {
-    dt.format("%Y-%m-%d %H:%M").to_string()
-}
-
-fn format_duration(dur: chrono::Duration) -> String {
-    let total_minutes = dur.num_minutes();
-    let hours = total_minutes / 60;
-    let minutes = total_minutes % 60;
-
-    format!("{hours}h {minutes}m")
-}
+use crate::util::time::{format_duration, format_time};
 
 //View
 

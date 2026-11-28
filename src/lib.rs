@@ -18,6 +18,7 @@ mod error;
 pub mod logging;
 mod login;
 mod mailgun;
+mod public;
 pub mod reservation;
 pub mod state;
 pub mod user;
@@ -38,6 +39,7 @@ pub fn app(app_state: AppState) -> Router {
             login_url = "/login"
         ))
         .merge(api::routes::router())
+        .merge(public::routes::router())
         .with_state(app_state)
         .merge(login::routes::router())
         .nest_service("/static", ServeDir::new("static"))

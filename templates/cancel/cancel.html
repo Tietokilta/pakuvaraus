@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Cancel reservation{% endblock %}
+
+{% block content %}
+  <h1>Cancel your reservation?</h1>
+
+  <p><strong>Start</strong><br>{{ start_time }}</p>
+  <p><strong>End</strong><br>{{ end_time }}</p>
+
+  <p>This can't be undone. If you want to change your reservation, cancel it and make a new one.</p>
+
+  <form class="form" method="post" action="/reservations/cancel/{{ edit_key }}">
+    <button type="submit" class="action danger">Yes, cancel my reservation</button>
+  </form>
+{% endblock %}

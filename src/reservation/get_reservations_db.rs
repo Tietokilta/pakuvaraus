@@ -1,6 +1,6 @@
 use sqlx::postgres::PgPool;
 
-use crate::{db::DbError, reservation::types::Reservation};
+use crate::{db::DbError, reservation::types::{Reservation, ReservationItem, EditKeyHash}};
 
 pub async fn get_reservations(db_pool: &PgPool) -> Result<Vec<Reservation>, DbError> {
     let res = sqlx::query_as!(
@@ -27,6 +27,24 @@ pub async fn get_reservation_by_id(
         WHERE id = $1
         "#,
         id
+    )
+    .fetch_optional(db_pool)
+    .await?;
+    Ok(res)
+}
+
+pub async fn get_reservation_item_by_edit_key(
+    db_pool: &PgPool,
+    key: &EditKeyHash,
+) -> Result<Option<ReservationItem>, DbError> {
+    let res = sqlx::query_as!(
+        ReservationItem,
+        r#"
+        SELECT start_time, end_time
+        FROM reservations
+        WHERE edit_key = $1
+        "#,
+        key.as_bytes().as_slice(),
     )
     .fetch_optional(db_pool)
     .await?;
