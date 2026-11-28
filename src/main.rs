@@ -1,14 +1,18 @@
 use dotenv::dotenv;
 use pakuvaraus::auth::password::get_password_hash;
 use pakuvaraus::logging;
-use std::net::SocketAddr;
-use tokio::net::TcpListener;
 use tracing::info;
 
-use pakuvaraus::auth::types::PlainPassword;
+use pakuvaraus::{
+    auth::types::PlainPassword,
+    state::{
+        app_state::AppState,
+        server::{Server, ServerConfig},
+    },
+};
 
 #[tokio::main]
-async fn main() {
+async fn main() -> anyhow::Result<()> {
     dotenv().ok();
     logging::tracing_filter::init();
 
@@ -20,23 +24,12 @@ async fn main() {
         get_password_hash(test_plain).await.unwrap().as_str()
     );
 
-    let app_state = pakuvaraus::state::app_state::AppState::new().await;
+    let config = ServerConfig::from_env()?;
+
+    let app_state = AppState::new().await;
+    app_state.db.migrate().await;
     let app = pakuvaraus::app(app_state);
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 3000));
-
-    let listener = match TcpListener::bind(addr).await {
-        Ok(listener) => {
-            println!("Listen on {addr}");
-            listener
-        }
-        Err(e) => {
-            eprintln!("Listener bind failed on address {addr}: {e}");
-            return;
-        }
-    };
-
-    axum::serve(listener, app.into_make_service())
-        .await
-        .unwrap();
+    Server::from_config(&config).await?.run(app).await?;
+    Ok(())
 }

@@ -1,7 +1,7 @@
 use sqlx::postgres::PgPool;
 
 use crate::db::{DbError, ResultExt};
-use crate::reservation::types::{CreateReservation, Reservation, EditKeyHash};
+use crate::reservation::types::{CreateReservation, EditKeyHash, Reservation};
 
 pub async fn add_reservation(
     db_pool: &PgPool,
@@ -26,7 +26,13 @@ pub async fn add_reservation(
     )
     .fetch_one(db_pool)
     .await
-    .on_constraint("block_overlapping_times", |_| {
+    .on_constraint("block_overlapping_internal", |_| {
+        DbError::Constraint("there is an overlapping reservation")
+    })
+    .on_constraint("block_overlapping_external", |_| {
+        DbError::Constraint("there is an overlapping reservation")
+    })
+    .on_constraint("block_external_over_internal", |_| {
         DbError::Constraint("there is an overlapping reservation")
     })
 }
