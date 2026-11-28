@@ -17,7 +17,7 @@ pub mod email;
 mod error;
 pub mod logging;
 mod login;
-mod mailgun;
+pub mod mailgun;
 pub mod reservation;
 pub mod state;
 pub mod user;
