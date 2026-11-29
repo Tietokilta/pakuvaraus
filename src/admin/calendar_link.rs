@@ -26,9 +26,11 @@ pub async fn create_calendar_link(
 ) -> AppResult<([(HeaderName, &'static str); 1], Html<String>)> {
     let state = &auth_session.session.backend;
     let token = EditKey::new();
-    set_calendar_token(&state.db.pool, auth_session.user.id, &token.hash())
+    let user = &auth_session.user;
+    // Fails when the password changed or the admin was deleted since login
+    set_calendar_token(&state.db.pool, user.id, &user.password, &token.hash())
         .await?
-        .ok_or(AppError::NotFound)?;
+        .ok_or(AppError::InvalidCredentials)?;
     info!("New calendar link for {}", auth_session.user.username);
 
     let url = format!(

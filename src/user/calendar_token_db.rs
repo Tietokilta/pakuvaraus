@@ -1,20 +1,27 @@
 use sqlx::PgPool;
 
 use crate::{
+    auth::types::HashedPassword,
     db::{DbError, UpdateOutcome},
     reservation::types::EditKeyHash,
 };
 
 /// Replaces the user's calendar token, revoking the previous one.
+///
+/// Only while the password is still `password`, the one the session logged in
+/// with. A password change clears the token, so a request authorized before
+/// the change must not set a new one after it.
 pub async fn set_calendar_token(
     db_pool: &PgPool,
     user_id: i32,
+    password: &HashedPassword,
     hash: &EditKeyHash,
 ) -> Result<UpdateOutcome, DbError> {
     let res = sqlx::query!(
-        "UPDATE users SET calendar_token_hash = $1 WHERE id = $2",
+        "UPDATE users SET calendar_token_hash = $1 WHERE id = $2 AND password = $3",
         hash.as_bytes().as_slice(),
         user_id,
+        password.as_str(),
     )
     .execute(db_pool)
     .await?;

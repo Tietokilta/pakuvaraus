@@ -6,8 +6,17 @@ use pakuvaraus::reservation::{add_reservation_db::add_reservation, types::EditKe
 use serde_json::Value;
 use sqlx::PgPool;
 
+use pakuvaraus::{
+    auth::password::get_password_hash,
+    user::{
+        calendar_token_db::set_calendar_token, get_users_db::get_user_by_name,
+        set_password_db::set_password,
+    },
+};
+
 use crate::common::{
-    ADMIN_PASS, create_authed_test_server, create_test_server, fixtures::reservation_json,
+    ADMIN_PASS, ADMIN_USER, create_admin, create_authed_test_server, create_test_server,
+    fixtures::reservation_json,
 };
 
 mod common;
@@ -304,14 +313,65 @@ async fn password_change_revokes_calendar_link(pool: PgPool) {
 async fn conflict_response_has_no_personal_data(pool: PgPool) {
     seed(&pool).await;
     let (server, _) = create_test_server(pool);
-    let res = server
-        .post("/reservations")
-        .json(&reservation_json(
-            "2026-10-12T16:00:00Z",
-            "2026-10-12T17:00:00Z",
-            false,
-        ))
-        .await;
+    // The submitter's details must not be echoed either
+    let mut body = reservation_json("2026-10-12T16:00:00Z", "2026-10-12T17:00:00Z", false);
+    let submitter = [
+        ("full_name", "Sakari Submitter"),
+        ("email", "sakari.submitter@example.net"),
+        ("address", "Lähettäjänkuja 7"),
+        ("phone_number", "+358409876543"),
+    ];
+    for (key, value) in submitter {
+        body.as_object_mut()
+            .unwrap()
+            .insert(key.into(), value.into());
+    }
+    let res = server.post("/reservations").json(&body).await;
     res.assert_status(reqwest::StatusCode::CONFLICT);
-    assert_no_personal_data(&res.text());
+    let text = res.text();
+    assert_no_personal_data(&text);
+    for (_, value) in submitter {
+        assert!(!text.contains(value), "{value:?} echoed in {text}");
+    }
+}
+
+/// A link request authorized before a password change can't store its token
+/// after the change, or it would outlive the change.
+#[sqlx::test]
+async fn stale_session_cannot_set_calendar_token(pool: PgPool) {
+    create_admin(&pool).await;
+    let before = get_user_by_name(&pool, ADMIN_USER).await.unwrap().unwrap();
+    let new_hash = get_password_hash("newAdminPass456".to_string().into())
+        .await
+        .unwrap();
+    set_password(&pool, before.id, new_hash)
+        .await
+        .unwrap()
+        .ok_or(())
+        .unwrap();
+
+    let token = EditKey::new();
+    let outcome = set_calendar_token(&pool, before.id, &before.password, &token.hash())
+        .await
+        .unwrap();
+    assert!(
+        outcome.ok_or(()).is_err(),
+        "stale password snapshot accepted"
+    );
+    let stored: Option<Vec<u8>> = sqlx::query_scalar!(
+        "SELECT calendar_token_hash FROM users WHERE id = $1",
+        before.id
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, None);
+
+    // The current password still works
+    let now = get_user_by_name(&pool, ADMIN_USER).await.unwrap().unwrap();
+    set_calendar_token(&pool, now.id, &now.password, &token.hash())
+        .await
+        .unwrap()
+        .ok_or(())
+        .unwrap();
 }
