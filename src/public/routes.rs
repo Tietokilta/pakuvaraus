@@ -3,12 +3,13 @@ use axum::{
     Router,
     extract::{Path, State},
     response::Html,
-    routing::get,
+    routing::{get, post},
 };
+use tracing::info;
 
-use crate::error::{AppResult, AppError};
-use crate::state::app_state::AppState;
+use crate::error::{AppError, AppResult};
 use crate::reservation::{get_reservations_db::get_reservation_item_by_edit_key, types::EditKey};
+use crate::state::app_state::AppState;
 use crate::util::time::format_time;
 
 #[derive(Template)]
@@ -18,6 +19,10 @@ struct CancelReservationTemplate {
     start_time: String,
     end_time: String,
 }
+
+#[derive(Template)]
+#[template(path = "cancel/cancelled.html")]
+struct CancelledTemplate;
 
 pub async fn cancel_reservation_page(
     State(state): State<AppState>,
@@ -38,9 +43,35 @@ pub async fn cancel_reservation_page(
     Ok(Html(page.render()?))
 }
 
-pub fn router() -> Router<AppState> {
-    Router::new().route(
-        "/reservations/cancel/{raw_edit_key}",
-        get(cancel_reservation_page),
+pub async fn cancel_reservation(
+    State(state): State<AppState>,
+    Path(raw_edit_key): Path<String>,
+) -> AppResult<Html<String>> {
+    info!("Cancel reservation");
+
+    let edit_key = EditKey::parse(&raw_edit_key).ok_or(AppError::NotFound)?;
+
+    if !crate::reservation::edit_reservation_db::set_cancel_by_key(
+        &state.db.pool,
+        &edit_key.hash(),
+        true,
     )
+    .await?
+    {
+        return Err(AppError::NotFound);
+    }
+
+    Ok(Html(CancelledTemplate.render()?))
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/reservations/cancel/{raw_edit_key}",
+            get(cancel_reservation_page),
+        )
+        .route(
+            "/reservations/cancel/{raw_edit_key}",
+            post(cancel_reservation),
+        )
 }

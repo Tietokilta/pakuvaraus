@@ -1,6 +1,9 @@
 use sqlx::postgres::PgPool;
 
-use crate::{db::DbError, reservation::types::{Reservation, ReservationItem, EditKeyHash}};
+use crate::{
+    db::DbError,
+    reservation::types::{EditKeyHash, Reservation, ReservationItem},
+};
 
 pub async fn get_reservations(db_pool: &PgPool) -> Result<Vec<Reservation>, DbError> {
     let res = sqlx::query_as!(
