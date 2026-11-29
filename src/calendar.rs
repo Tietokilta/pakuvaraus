@@ -15,7 +15,7 @@ use axum::{
     routing::get,
 };
 use icalendar::{Calendar, Component, Event, EventLike, EventStatus};
-use serde::Deserialize;
+use std::collections::HashMap;
 
 use crate::{
     auth::calendar_token::reservations_for_calendar_token,
@@ -27,10 +27,12 @@ use crate::{
 mod texts;
 use texts::Lang;
 
-#[derive(Deserialize)]
-struct FeedQuery {
-    #[serde(default)]
-    lang: Lang,
+/// A map, so no query string can make a feed fail: before languages, feeds
+/// ignored the query entirely.
+type FeedQuery = Query<HashMap<String, String>>;
+
+fn lang(query: &HashMap<String, String>) -> Lang {
+    Lang::from_param(query.get("lang").map(String::as_str))
 }
 
 /// Path of the admin feed for a token.
@@ -69,9 +71,9 @@ fn ics_response(calendar: &Calendar, cache: &'static str) -> Response {
 
 async fn public_feed(
     State(state): State<AppState>,
-    Query(query): Query<FeedQuery>,
+    Query(query): FeedQuery,
 ) -> AppResult<Response> {
-    let t = query.lang.texts();
+    let t = lang(&query).texts();
     let mut calendar = Calendar::new();
     calendar
         .name(t.public_name)
@@ -97,9 +99,9 @@ async fn public_feed(
 async fn admin_feed(
     State(state): State<AppState>,
     Path(file): Path<String>,
-    Query(query): Query<FeedQuery>,
+    Query(query): FeedQuery,
 ) -> AppResult<Response> {
-    let t = query.lang.texts();
+    let t = lang(&query).texts();
     let raw = file.strip_suffix(".ics").unwrap_or(&file);
     let token = EditKey::parse(raw).ok_or(AppError::NotFound)?;
     let reservations = reservations_for_calendar_token(&state.db.pool, &token)

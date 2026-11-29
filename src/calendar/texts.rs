@@ -3,19 +3,23 @@
 //! To add a text, add a field to `Texts`; the compiler then asks for it in
 //! every language. To add a language, add a `Lang` variant and its `Texts`.
 
-use serde::Deserialize;
-
-/// The feed language, from `?lang=`. English when absent, so links made before
-/// languages existed keep working unchanged.
-#[derive(Clone, Copy, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// The feed language, from `?lang=`.
+#[derive(Clone, Copy)]
 pub enum Lang {
-    #[default]
     En,
     Fi,
 }
 
 impl Lang {
+    /// English for anything but a known language, so a subscription URL with
+    /// a missing, empty or unknown `lang` keeps working as it did before.
+    pub const fn from_param(lang: Option<&str>) -> Self {
+        match lang {
+            Some(l) if l.eq_ignore_ascii_case("fi") => Self::Fi,
+            _ => Self::En,
+        }
+    }
+
     pub const fn texts(self) -> &'static Texts {
         match self {
             Self::En => &EN,
@@ -66,7 +70,7 @@ static FI: Texts = Texts {
     reserved: "Paku varattu",
     reserved_pending: "Paku varattu (odottaa hyväksyntää)",
     admin_name: "Pakuvaraus (ylläpito)",
-    guild_suffix: " [kilta]",
+    guild_suffix: " [killan käyttöön]",
     pending_suffix: " (odottaa hyväksyntää)",
     email: "Sähköposti",
     guild_use: "Killan käyttöön",

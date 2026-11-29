@@ -139,21 +139,17 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
     seed(&pool).await;
     let (server, _) = create_test_server(pool);
 
-    // Unknown languages are refused rather than silently shown in English
-    let res = server.get("/calendar.ics?lang=xx").await;
-    res.assert_status_bad_request();
-    assert_no_personal_data(&res.text());
-
+    let en = ["Van reserved", "Van reserved (pending)"];
+    let fi = ["Paku varattu", "Paku varattu (odottaa hyväksyntää)"];
+    // Feeds ignored the query before languages, so no query may break one
     for (path, summaries) in [
-        ("/calendar.ics", ["Van reserved", "Van reserved (pending)"]),
-        (
-            "/calendar.ics?lang=en",
-            ["Van reserved", "Van reserved (pending)"],
-        ),
-        (
-            "/calendar.ics?lang=fi",
-            ["Paku varattu", "Paku varattu (odottaa hyväksyntää)"],
-        ),
+        ("/calendar.ics", en),
+        ("/calendar.ics?lang=en", en),
+        ("/calendar.ics?lang=en-US", en),
+        ("/calendar.ics?lang=", en),
+        ("/calendar.ics?lang=%FF&lang&x=1", en),
+        ("/calendar.ics?lang=fi", fi),
+        ("/calendar.ics?lang=FI", fi),
     ] {
         check_public_feed(&server, path, summaries).await;
     }
@@ -294,16 +290,20 @@ fn sorted<T: Ord>(mut v: Vec<T>) -> Vec<T> {
 #[sqlx::test]
 async fn admin_feed_texts_per_language(pool: PgPool) {
     let admin = seed(&pool).await;
-    let (anon, _) = create_test_server(pool);
+    let (anon, _) = create_test_server(pool.clone());
     let link = create_link(&admin).await;
+    let ids: Vec<i32> =
+        sqlx::query_scalar("SELECT id FROM reservations WHERE NOT cancelled ORDER BY start_time")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let [pending, approved, guild]: [i32; 3] = ids.try_into().unwrap();
 
     // A bad token stays a 404 whatever the language
     let unknown = format!("/calendar/admin/{}.ics?lang=fi", EditKey::new().as_str());
     anon.get(&unknown).await.assert_status_not_found();
-    let res = anon.get(&format!("{link}?lang=xx")).await;
-    res.assert_status_bad_request();
-    assert_no_personal_data(&res.text());
 
+    // The test server's base URL is empty, so the admin page is just /admin
     let en = (
         "Pakuvaraus (admin)",
         [
@@ -312,59 +312,59 @@ async fn admin_feed_texts_per_language(pool: PgPool) {
             "Leena Leakcheck [guild] (pending)",
         ],
         [
-            "Email: leena.leakcheck@example.org\\nGuild use: no\\nStatus: pending",
-            "Email: leena.leakcheck@example.org\\nGuild use: no\\nStatus: approved",
-            "Email: leena.leakcheck@example.org\\nGuild use: yes\\nStatus: pending",
+            format!(
+                "Email: {EMAIL}\\nGuild use: no\\nStatus: pending\\nReservation {pending} on /admin"
+            ),
+            format!(
+                "Email: {EMAIL}\\nGuild use: no\\nStatus: approved\\nReservation {approved} on /admin"
+            ),
+            format!(
+                "Email: {EMAIL}\\nGuild use: yes\\nStatus: pending\\nReservation {guild} on /admin"
+            ),
         ],
-        "Reservation",
-        "on",
     );
     let fi = (
         "Pakuvaraus (ylläpito)",
         [
             "Leena Leakcheck (odottaa hyväksyntää)",
             "Leena Leakcheck",
-            "Leena Leakcheck [kilta] (odottaa hyväksyntää)",
+            "Leena Leakcheck [killan käyttöön] (odottaa hyväksyntää)",
         ],
         [
-            "Sähköposti: leena.leakcheck@example.org\\nKillan käyttöön: ei\\nTila: odottaa hyväksyntää",
-            "Sähköposti: leena.leakcheck@example.org\\nKillan käyttöön: ei\\nTila: hyväksytty",
-            "Sähköposti: leena.leakcheck@example.org\\nKillan käyttöön: kyllä\\nTila: odottaa hyväksyntää",
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: ei\\nTila: odottaa hyväksyntää\\nVaraus {pending} sivulla /admin"
+            ),
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: ei\\nTila: hyväksytty\\nVaraus {approved} sivulla /admin"
+            ),
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: kyllä\\nTila: odottaa hyväksyntää\\nVaraus {guild} sivulla /admin"
+            ),
         ],
-        "Varaus",
-        "sivulla",
     );
-    for (query, (name, summaries, descriptions, reservation, on)) in
-        [("", en), ("?lang=en", en), ("?lang=fi", fi)]
+    for (query, (name, summaries, descriptions)) in
+        [("", &en), ("?lang=en-US", &en), ("?lang=fi", &fi)]
     {
         let res = anon.get(&format!("{link}{query}")).await;
         res.assert_status_ok();
         let lines = ics_lines(&res.text());
         // Sorted, as the admin feed has no fixed order
         let values = |key: &str| -> Vec<String> {
-            let mut v: Vec<String> = lines
-                .iter()
-                .filter(|(n, _)| n == key)
-                .map(|(_, v)| v.clone())
-                .collect();
-            v.sort();
-            v
+            sorted(
+                lines
+                    .iter()
+                    .filter(|(n, _)| n == key)
+                    .map(|(_, v)| v.clone())
+                    .collect(),
+            )
         };
-        assert_eq!(values("NAME"), [name], "{query}");
+        assert_eq!(values("NAME"), [*name], "{query}");
         assert_eq!(values("SUMMARY"), sorted(summaries.to_vec()), "{query}");
-        let found = values("DESCRIPTION");
-        let (heads, lasts): (Vec<&str>, Vec<&str>) =
-            found.iter().map(|d| d.rsplit_once("\\n").unwrap()).unzip();
-        assert_eq!(sorted(heads), sorted(descriptions.to_vec()), "{query}");
-        for last in lasts {
-            let words: Vec<&str> = last.split(' ').collect();
-            assert!(
-                matches!(words.as_slice(), [r, id, o, url]
-                    if *r == reservation && id.parse::<i32>().is_ok() && *o == on
-                        && url.ends_with("/admin")),
-                "{query}: {last}"
-            );
-        }
+        assert_eq!(
+            values("DESCRIPTION"),
+            sorted(descriptions.to_vec()),
+            "{query}"
+        );
     }
 }
 
