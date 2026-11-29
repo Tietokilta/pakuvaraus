@@ -1,13 +1,10 @@
 name: Release
 # Everything that ships from main: run the checks, then build and push the
-# Docker image and deploy it to Azure. A published GitHub release does the
-# same and also tags the image with the release version.
+# Docker image and deploy it to Azure. Only pushes to main ship anything.
 on:
   push:
     branches:
       - main
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -47,26 +44,15 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Load and push image
+        env:
+          IMAGE: ${{ env.docker_tag_prefix }}/${{ env.docker_image_name }}
+          LOCAL_IMAGE: ${{ env.docker_image_name }}:latest
         run: |
           docker load < result
 
-          TAGS=()
-          TAGS+=("sha-${{ github.sha }}")
-
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            TAGS+=("latest")
-          fi
-
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            VERSION="${{ github.ref_name }}"
-            TAGS+=("$VERSION")
-            MAJOR_MINOR=$(echo "$VERSION" | sed 's/\.[^.]*$//')
-            TAGS+=("$MAJOR_MINOR")
-          fi
-
-          for TAG in "${TAGS[@]}"; do
-            docker tag ${{ env.docker_image_name }}:latest "${{ env.docker_tag_prefix }}/${{ env.docker_image_name }}:$TAG"
-            docker push "${{ env.docker_tag_prefix }}/${{ env.docker_image_name }}:$TAG"
+          for TAG in "sha-$GITHUB_SHA" latest; do
+            docker tag "$LOCAL_IMAGE" "$IMAGE:$TAG"
+            docker push "$IMAGE:$TAG"
           done
 
   deploy:
