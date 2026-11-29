@@ -17,8 +17,9 @@ pub struct RangeQuery {
 /// List when the van is taken.
 ///
 /// Returns pending and approved reservations that overlap `[from, to)`,
-/// ordered by start time. Cancelled reservations and personal data are left
-/// out.
+/// ordered by start time. Either bound may be left out. An empty or reversed
+/// range returns an empty list. Cancelled reservations and personal data are
+/// left out.
 #[utoipa::path(
     get,
     operation_id = "listReservations",

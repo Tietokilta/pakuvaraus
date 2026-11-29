@@ -89,7 +89,7 @@ Invalid input is rejected with `422 Unprocessable Entity` and a plain-text messa
 curl 'http://127.0.0.1:3000/reservations'
 ```
 
-`GET /reservations` lists pending and approved reservations, without personal data. `from` and `to` (RFC 3339) limit it to reservations overlapping that range:
+`GET /reservations` lists pending and approved reservations, without personal data. `from` and `to` (RFC 3339) limit it to reservations overlapping that range; an empty or reversed range returns `[]`:
 
 ```sh
 curl 'http://127.0.0.1:3000/reservations?from=2025-10-20T00:00:00Z&to=2025-10-27T00:00:00Z'

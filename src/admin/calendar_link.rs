@@ -6,8 +6,11 @@ use axum::{
 use tracing::info;
 
 use crate::{
-    auth::auth_session::AuthenticatedSession, calendar::admin_feed_path, error::AppResult,
-    reservation::types::EditKey, user::calendar_token_db::set_calendar_token,
+    auth::auth_session::AuthenticatedSession,
+    calendar::admin_feed_path,
+    error::{AppError, AppResult},
+    reservation::types::EditKey,
+    user::calendar_token_db::set_calendar_token,
 };
 
 #[derive(Template)]
@@ -23,7 +26,9 @@ pub async fn create_calendar_link(
 ) -> AppResult<([(HeaderName, &'static str); 1], Html<String>)> {
     let state = &auth_session.session.backend;
     let token = EditKey::new();
-    set_calendar_token(&state.db.pool, auth_session.user.id, &token.hash()).await?;
+    set_calendar_token(&state.db.pool, auth_session.user.id, &token.hash())
+        .await?
+        .ok_or(AppError::NotFound)?;
     info!("New calendar link for {}", auth_session.user.username);
 
     let url = format!(

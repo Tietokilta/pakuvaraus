@@ -14,12 +14,9 @@ use axum::{
 use icalendar::{Calendar, Component, Event, EventLike, EventStatus};
 
 use crate::{
-    auth::calendar_token::admin_cap_from_calendar_token,
+    auth::calendar_token::reservations_for_calendar_token,
     error::{AppError, AppResult},
-    reservation::{
-        get_reservations_db::{get_busy_slots, get_reservations},
-        types::EditKey,
-    },
+    reservation::{get_reservations_db::get_busy_slots, types::EditKey},
     state::app_state::AppState,
 };
 
@@ -28,10 +25,11 @@ pub fn admin_feed_path(token: &EditKey) -> String {
     format!("/calendar/admin/{}.ics", token.as_str())
 }
 
-/// The name as one line. icalendar escapes LF but not CR, and a raw CR breaks
-/// the feed for some calendar apps.
+/// The name as one line. icalendar escapes LF but nothing else, and RFC 5545
+/// forbids control characters in text; some apps also read CR and the Unicode
+/// line separators as line breaks.
 fn one_line(s: &str) -> String {
-    s.split(['\r', '\n'])
+    s.split(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
         .filter(|p| !p.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
@@ -83,7 +81,7 @@ async fn admin_feed(
 ) -> AppResult<Response> {
     let raw = file.strip_suffix(".ics").unwrap_or(&file);
     let token = EditKey::parse(raw).ok_or(AppError::NotFound)?;
-    let cap = admin_cap_from_calendar_token(&state.db.pool, &token)
+    let reservations = reservations_for_calendar_token(&state.db.pool, &token)
         .await?
         .ok_or(AppError::NotFound)?;
 
@@ -92,7 +90,7 @@ async fn admin_feed(
     calendar
         .name("Pakuvaraus (admin)")
         .ttl(&chrono::Duration::hours(1));
-    for r in get_reservations(&cap, &state.db.pool).await? {
+    for r in reservations {
         if r.cancelled {
             continue;
         }

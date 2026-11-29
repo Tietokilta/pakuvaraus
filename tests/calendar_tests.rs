@@ -6,7 +6,9 @@ use pakuvaraus::reservation::{add_reservation_db::add_reservation, types::EditKe
 use serde_json::Value;
 use sqlx::PgPool;
 
-use crate::common::{create_authed_test_server, create_test_server, fixtures::reservation_json};
+use crate::common::{
+    ADMIN_PASS, create_authed_test_server, create_test_server, fixtures::reservation_json,
+};
 
 mod common;
 
@@ -142,7 +144,10 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
             "SUMMARY" => ["Van reserved", "Van reserved (pending)"].contains(&value.as_str()),
             "STATUS" => ["TENTATIVE", "CONFIRMED"].contains(&value.as_str()),
             "NAME" | "X-WR-CALNAME" => value == "Pakuvaraus",
-            "UID" => value.starts_with("reservation-") && value.ends_with("@pakuvaraus"),
+            "UID" => value
+                .strip_prefix("reservation-")
+                .and_then(|v| v.strip_suffix("@pakuvaraus"))
+                .is_some_and(|id| id.parse::<i32>().is_ok()),
             "REFRESH-INTERVAL;VALUE=DURATION"
             | "VERSION"
             | "PRODID"
@@ -197,7 +202,8 @@ async fn admin_feed_needs_a_current_token(pool: PgPool) {
     res.assert_status_ok();
     assert_eq!(res.header("cache-control"), "private, no-store");
     let body = res.text();
-    assert!(body.contains(NAME) && body.contains(EMAIL));
+    let unfolded = unfold(&body);
+    assert!(unfolded.contains(NAME) && unfolded.contains(EMAIL));
     assert_eq!(
         ics_lines(&body)
             .iter()
@@ -244,9 +250,10 @@ async fn admin_feed_needs_a_current_token(pool: PgPool) {
 async fn admin_feed_keeps_names_on_one_line(pool: PgPool) {
     let (admin, _) = create_authed_test_server(pool.clone()).await;
     let mut body = reservation_json("2026-10-12T15:00:00Z", "2026-10-12T18:00:00Z", false);
-    body.as_object_mut()
-        .unwrap()
-        .insert("full_name".into(), "Äijä\r\nÖhman\rKäkönen, Jr.".into());
+    body.as_object_mut().unwrap().insert(
+        "full_name".into(),
+        "Äijä-Öölännö Ääliökäs\r\nÖhman-Pöyhönen\rKäkönen-Jääskeläinen, Jr.".into(),
+    );
     add_reservation(
         &pool,
         &serde_json::from_value(body).unwrap(),
@@ -265,5 +272,46 @@ async fn admin_feed_keeps_names_on_one_line(pool: PgPool) {
         .find(|(n, _)| n == "SUMMARY")
         .unwrap()
         .1;
-    assert_eq!(summary, "Äijä Öhman Käkönen\\, Jr. (pending)");
+    assert_eq!(
+        summary,
+        "Äijä-Öölännö Ääliökäs Öhman-Pöyhönen Käkönen-Jääskeläinen\\, Jr. (pending)"
+    );
+}
+
+/// Changing the password revokes the calendar link too, so changing it after a
+/// suspected compromise also cuts off a link an intruder made.
+#[sqlx::test]
+async fn password_change_revokes_calendar_link(pool: PgPool) {
+    let (admin, _) = create_authed_test_server(pool.clone()).await;
+    let (anon, _) = create_test_server(pool);
+    let link = create_link(&admin).await;
+    anon.get(&link).await.assert_status_ok();
+
+    let res = admin
+        .post("/admin/password")
+        .form(&serde_json::json!({
+            "old_password": ADMIN_PASS,
+            "password": "newAdminPass456",
+            "password_again": "newAdminPass456",
+        }))
+        .await;
+    assert_eq!(res.header("location"), "/admin", "password changed");
+    anon.get(&link).await.assert_status_not_found();
+}
+
+/// The 409 for an overlapping request names nobody.
+#[sqlx::test]
+async fn conflict_response_has_no_personal_data(pool: PgPool) {
+    seed(&pool).await;
+    let (server, _) = create_test_server(pool);
+    let res = server
+        .post("/reservations")
+        .json(&reservation_json(
+            "2026-10-12T16:00:00Z",
+            "2026-10-12T17:00:00Z",
+            false,
+        ))
+        .await;
+    res.assert_status(reqwest::StatusCode::CONFLICT);
+    assert_no_personal_data(&res.text());
 }

@@ -1,19 +1,26 @@
 use sqlx::PgPool;
 
-use crate::{auth::auth_session::AdminCap, db::DbError, reservation::types::EditKey};
+use crate::{
+    auth::auth_session::AdminCap,
+    db::DbError,
+    reservation::{
+        get_reservations_db::get_reservations,
+        types::{EditKey, Reservation},
+    },
+    user::calendar_token_db::calendar_token_exists,
+};
 
-/// The admin capability for a calendar feed token, if an admin's current token
-/// is `token`. Calendar apps can't log in, so the token stands in for a session.
-pub async fn admin_cap_from_calendar_token(
+/// Every reservation, if `token` is an admin's current calendar token.
+///
+/// Calendar apps can't log in, so the token stands in for a session, but only
+/// for reading: the admin capability stays inside this function.
+pub async fn reservations_for_calendar_token(
     db_pool: &PgPool,
     token: &EditKey,
-) -> Result<Option<AdminCap<'static>>, DbError> {
-    let hash = token.hash();
-    let exists = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM users WHERE calendar_token_hash = $1) AS "exists!""#,
-        hash.as_bytes().as_slice(),
-    )
-    .fetch_one(db_pool)
-    .await?;
-    Ok(exists.then(AdminCap::without_session))
+) -> Result<Option<Vec<Reservation>>, DbError> {
+    if !calendar_token_exists(db_pool, &token.hash()).await? {
+        return Ok(None);
+    }
+    let cap = AdminCap::without_session();
+    Ok(Some(get_reservations(&cap, db_pool).await?))
 }
