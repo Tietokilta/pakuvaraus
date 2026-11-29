@@ -50,6 +50,24 @@
         </div>
       </div>
 
+      <!-- CALENDAR FEEDS -->
+      <div class="box">
+        <h2>Calendar feeds</h2>
+        <p>
+          Public feed, with only the reserved times:
+          <a href="{{ public_feed_url }}" class="wrap-anywhere">{{ public_feed_url }}</a>
+        </p>
+        <p>
+          Your private feed adds who made each reservation. Its link works like a
+          password, so it is shown only once, when you create it.
+          {% if has_calendar_link %}You have a link; a new one stops the old one working.{% endif %}
+        </p>
+        <form method="post" action="/admin/calendar-link" class="inline"
+              {% if has_calendar_link %}onsubmit="return confirm('Your current calendar link will stop working. Create a new one?')"{% endif %}>
+          <button type="submit" class="btn">{% if has_calendar_link %}Replace my calendar link{% else %}Create my calendar link{% endif %}</button>
+        </form>
+      </div>
+
       <!-- RESERVATIONS -->
       <div class="box">
         <h2>Pending reservations</h2>

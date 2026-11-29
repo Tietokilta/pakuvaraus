@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+
+<html>
+  <head>
+    <title>Private calendar link</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+
+  <body class="centered-page">
+    <div class="card">
+      <h1>Private calendar link</h1>
+      <p>
+        Subscribe to this URL in your calendar app. It shows every reservation
+        with the name and email of who made it.
+      </p>
+      <p class="wrap-anywhere"><code>{{ url }}</code></p>
+      <p>
+        <strong>Treat it like a password.</strong> Anyone with the link can read
+        it. It won't be shown again; creating a new link stops this one working.
+      </p>
+
+      <div style="margin-top: 15px;">
+        <a href="/admin">Back to admin page</a>
+      </div>
+    </div>
+  </body>
+</html>

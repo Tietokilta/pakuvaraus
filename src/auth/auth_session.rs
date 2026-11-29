@@ -18,6 +18,13 @@ pub struct AdminCap<'s> {
 }
 
 impl AdminCap<'static> {
+    /// Only for other ways of proving a request is an admin's, inside `auth`
+    pub(in crate::auth) const fn without_session() -> Self {
+        AdminCap {
+            _session: PhantomData,
+        }
+    }
+
     #[cfg(any(test, feature = "test-utils"))]
     pub const fn for_test() -> Self {
         AdminCap {

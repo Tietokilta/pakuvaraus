@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
 
 use crate::{
@@ -22,13 +23,25 @@ pub async fn get_reservations(
     Ok(res)
 }
 
-pub async fn get_reservation_items(db_pool: &PgPool) -> Result<Vec<ReservationItem>, DbError> {
+/// Non-cancelled reservations overlapping `[from, to)`, ordered by start, without
+/// personal data. A missing bound leaves that side open.
+pub async fn get_busy_slots(
+    db_pool: &PgPool,
+    from: Option<DateTime<Utc>>,
+    to: Option<DateTime<Utc>>,
+) -> Result<Vec<ReservationItem>, DbError> {
     let res = sqlx::query_as!(
         ReservationItem,
         r#"
-        SELECT start_time, end_time
+        SELECT id, start_time, end_time, internal, approved
         FROM reservations
-        "#
+        WHERE NOT cancelled
+            AND ($1::timestamptz IS NULL OR end_time > $1)
+            AND ($2::timestamptz IS NULL OR start_time < $2)
+        ORDER BY start_time
+        "#,
+        from,
+        to,
     )
     .fetch_all(db_pool)
     .await?;
@@ -61,7 +74,7 @@ pub async fn get_reservation_item_by_edit_key(
     let res = sqlx::query_as!(
         ReservationItem,
         r#"
-        SELECT start_time, end_time
+        SELECT id, start_time, end_time, internal, approved
         FROM reservations
         WHERE edit_key = $1
         "#,
