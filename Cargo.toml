@@ -59,3 +59,22 @@ sha2 = "0.11.1"
 
 [dev-dependencies]
 axum-test = "18.2.1" # highest supported by axum 0.8.5
+pdf-extract = "0.12.1"
+
+[profile.dev]
+# File and line numbers in backtraces, without full debug info's size and link time
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Password hashing is deliberately expensive; unoptimized it makes every login slow in dev and tests
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.release]
+# Drops the symbol table too (Nix only strips debug info). Backtraces show addresses, not names
+strip = true
