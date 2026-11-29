@@ -13,11 +13,8 @@ use crate::common::{
 
 mod common;
 
-const HETU: &str = "131052-308T";
-
 fn reservation(used_outside_finland: bool) -> Value {
     let mut body = valid_create_reservation_json();
-    set(&mut body, "hetu", HETU);
     set(&mut body, "used_outside_finland", used_outside_finland);
     body
 }
@@ -155,7 +152,6 @@ async fn contract_contains_reserver_details(pool: PgPool) {
         "Osoite: Konemiehentie 2",
         "Puhelinnumero: +358 9 31580001",
         "Sähköposti: teemu.teekkari@aalto.fi",
-        &format!("Henkilötunnus: {HETU}"),
         "Alkuaika: 2026-10-12 15:00:00 UTC",
         "Loppuaika: 2026-10-12 18:00:00 UTC",
     ] {

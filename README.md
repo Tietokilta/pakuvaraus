@@ -55,7 +55,6 @@ $body = @{
     address = "Konemiehentie 2"
     email = "test@example.com"
     phone_number = "040 1234567"
-    hetu = "010100+002H"
     start_time = "2025-10-20T10:00:00.000000Z"
     end_time = "2025-10-20T12:00:00.000000Z"
     internal = $true
@@ -77,7 +76,6 @@ curl 'http://127.0.0.1:3000/reservations' \
         "address": "Konemiehentie 2",
         "email": "test@example.com",
         "phone_number": "040 1234567",
-        "hetu": "010100+002H",
         "start_time": "2025-10-20T10:00:00.000000Z",
         "end_time": "2025-10-20T12:00:00.000000Z",
         "internal": true,

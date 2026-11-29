@@ -134,8 +134,6 @@ async fn invalid_reservations_are_rejected(pool: PgPool) {
     let (server, sender) = create_test_server(pool.clone());
 
     let cases: &[(&str, Value)] = &[
-        ("hetu", json!("010100-0000")),
-        ("hetu", json!("not a hetu")),
         ("phone_number", json!("123")),
         ("phone_number", json!("abc")),
         ("email", json!("not-an-email")),
@@ -161,7 +159,7 @@ async fn invalid_reservations_are_rejected(pool: PgPool) {
         );
     }
 
-    for field in ["full_name", "hetu", "start_time", "used_outside_finland"] {
+    for field in ["full_name", "start_time", "used_outside_finland"] {
         let mut body = valid_create_reservation_json();
         body.as_object_mut().unwrap().remove(field);
         let res = server.post("/reservations").json(&body).await;

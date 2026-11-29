@@ -9,7 +9,6 @@
 #let address = inputs.at("address")
 #let phone_number = inputs.at("phone_number")
 #let email = inputs.at("email")
-#let hetu = inputs.at("hetu")
 #let used_outside_finland = inputs.at("used_outside_finland")
 #let start_time = inputs.at("start_time")
 #let end_time = inputs.at("end_time")
@@ -107,7 +106,6 @@ Lainaajan tiedot:
   ("Osoite:", address),
   ("Puhelinnumero:", phone_number),
   ("Sähköposti:", email),
-  ("Henkilötunnus:", hetu),
   ("Alkuaika:", start_time),
   ("Loppuaika:", end_time)
 )

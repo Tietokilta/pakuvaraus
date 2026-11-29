@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    domain::{Address, Email, FullName, Hetu, Phone, TimeRange},
+    domain::{Address, Email, FullName, Phone, TimeRange},
     email::email_templates::ReservationEmail,
 };
 use std::ops::Deref;
@@ -51,7 +51,6 @@ pub struct CreateReservation {
     pub address: Address,
     pub email: Email,
     pub phone_number: Phone,
-    pub hetu: Hetu,
     // `start_time` and `end_time` in the JSON
     #[serde(flatten)]
     pub time: TimeRange,

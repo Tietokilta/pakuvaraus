@@ -1,8 +1,8 @@
-//! Input validation for reservation fields. These wrap third-party parsers (`hetu`,
-//! `phonenumber`, `garde`), so they catch behaviour changes in those crates.
+//! Input validation for reservation fields. These wrap third-party parsers (`phonenumber`,
+//! `garde`), so they catch behaviour changes in those crates.
 
 use chrono::{TimeZone, Utc};
-use pakuvaraus::domain::{Address, Email, FullName, Hetu, Phone, TimeRange, Username};
+use pakuvaraus::domain::{Address, Email, FullName, Phone, TimeRange, Username};
 
 #[test]
 fn email_is_trimmed_and_lowercased() {
@@ -33,44 +33,6 @@ fn email_rejects_invalid() {
     ] {
         assert!(s.parse::<Email>().is_err(), "{s:?}");
     }
-}
-
-#[test]
-fn hetu_accepts_valid_and_normalizes_case() {
-    for (input, stored) in [
-        ("131052-308T", "131052-308T"),
-        ("010594Y123W", "010594Y123W"),
-        ("010101A123N", "010101A123N"),
-        ("010101B123N", "010101B123N"),
-        ("010101a123n", "010101A123N"),
-    ] {
-        let hetu = Hetu::parse(input);
-        assert!(hetu.is_ok(), "{input} rejected");
-        let hetu = hetu.unwrap();
-        assert_eq!(hetu.as_str(), stored);
-    }
-}
-
-#[test]
-fn hetu_rejects_invalid() {
-    for s in [
-        "",
-        "131052-308U",  // wrong checksum
-        "311352-308T",  // invalid date
-        "131052-000H",  // individual number out of range
-        "010594Y9021",  // temporary identifier range (900-999)
-        "131052Q308T",  // unknown century sign
-        "131052-308",   // too short
-        "131052-308TT", // too long
-    ] {
-        assert!(Hetu::parse(s).is_err(), "{s:?}");
-    }
-}
-
-#[test]
-fn hetu_debug_is_redacted() {
-    let hetu = Hetu::parse("131052-308T").unwrap();
-    assert!(!format!("{hetu:?}").contains("131052"));
 }
 
 #[test]
