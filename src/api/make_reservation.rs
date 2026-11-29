@@ -61,7 +61,7 @@ pub async fn make_reservation(
         &state.email,
         ReservationConfirmationEmail {
             reservation: &reservation_email,
-            cancel_link: cancel_link("", &edit_key),
+            cancel_link: cancel_link(&state.config.base_url, &edit_key),
         },
     )
     .await
