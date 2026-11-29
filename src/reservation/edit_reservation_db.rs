@@ -24,9 +24,9 @@ pub async fn set_cancel_by_key(
 
 pub async fn set_cancel_by_id(
     _cap: &AdminCap<'_>,
-    db_pool: &PgPool, 
-    id: i32, 
-    cancel: bool
+    db_pool: &PgPool,
+    id: i32,
+    cancel: bool,
 ) -> Result<bool, DbError> {
     let res = sqlx::query!(
         r#"

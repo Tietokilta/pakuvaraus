@@ -3,9 +3,10 @@ use std::sync::Arc;
 use pakuvaraus::{
     auth::auth_session::AdminCap,
     reservation::{
-    get_reservations_db::{get_reservation_by_id, get_reservations},
-    types::Reservation,
-}};
+        get_reservations_db::{get_reservation_by_id, get_reservations},
+        types::Reservation,
+    },
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -348,7 +349,10 @@ async fn cancel_rejects_bad_keys(pool: PgPool) {
         );
     }
 
-    let r = get_reservation_by_id(&AdminCap::for_test(), &pool, r.id).await.unwrap().unwrap();
+    let r = get_reservation_by_id(&AdminCap::for_test(), &pool, r.id)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!r.cancelled);
 }
 

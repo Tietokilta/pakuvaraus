@@ -24,7 +24,14 @@ pub async fn cancel_reservation(
     auth_session: AuthenticatedSession,
     Path(id): Path<i32>,
 ) -> AppResult<Redirect> {
-    if !set_cancel_by_id(&auth_session.admin_cap(), &auth_session.session.backend.db.pool, id, true).await? {
+    if !set_cancel_by_id(
+        &auth_session.admin_cap(),
+        &auth_session.session.backend.db.pool,
+        id,
+        true,
+    )
+    .await?
+    {
         return Err(AppError::NotFound);
     }
 
@@ -35,7 +42,14 @@ pub async fn restore_reservation(
     auth_session: AuthenticatedSession,
     Path(id): Path<i32>,
 ) -> AppResult<Redirect> {
-    if !set_cancel_by_id(&auth_session.admin_cap(), &auth_session.session.backend.db.pool, id, false).await? {
+    if !set_cancel_by_id(
+        &auth_session.admin_cap(),
+        &auth_session.session.backend.db.pool,
+        id,
+        false,
+    )
+    .await?
+    {
         return Err(AppError::NotFound);
     }
 

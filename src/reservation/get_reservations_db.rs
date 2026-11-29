@@ -22,9 +22,7 @@ pub async fn get_reservations(
     Ok(res)
 }
 
-pub async fn get_reservation_items(
-    db_pool: &PgPool,
-) -> Result<Vec<ReservationItem>, DbError> {
+pub async fn get_reservation_items(db_pool: &PgPool) -> Result<Vec<ReservationItem>, DbError> {
     let res = sqlx::query_as!(
         ReservationItem,
         r#"
@@ -32,8 +30,8 @@ pub async fn get_reservation_items(
         FROM reservations
         "#
     )
-        .fetch_all(db_pool)
-        .await?;
+    .fetch_all(db_pool)
+    .await?;
     Ok(res)
 }
 

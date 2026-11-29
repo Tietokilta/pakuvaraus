@@ -3,7 +3,8 @@ use pakuvaraus::{
     reservation::{
         approve_reservation_db::approve_reservation, edit_reservation_db::set_cancel_by_id,
         get_reservations_db::get_reservation_by_id, types::Reservation,
-}};
+    },
+};
 use reqwest::{Method, StatusCode};
 use sqlx::PgPool;
 
@@ -19,7 +20,11 @@ async fn fetch(pool: &PgPool, id: i32) -> Reservation {
 }
 
 async fn cancel(pool: &PgPool, id: i32) {
-    assert!(set_cancel_by_id(&AdminCap::for_test(), pool, id, true).await.unwrap());
+    assert!(
+        set_cancel_by_id(&AdminCap::for_test(), pool, id, true)
+            .await
+            .unwrap()
+    );
 }
 
 /// The part of the admin page from the `<h2>` heading to the next `<h2>`.

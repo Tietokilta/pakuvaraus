@@ -5,8 +5,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_login::AuthSession;
-use tracing::info;
 use std::marker::PhantomData;
+use tracing::info;
 
 use crate::{
     auth::login_redirect::LoginRedirect, error::AppError, state::app_state::AppState,
@@ -20,7 +20,9 @@ pub struct AdminCap<'s> {
 impl AdminCap<'static> {
     #[cfg(any(test, feature = "test-utils"))]
     pub fn for_test() -> Self {
-        AdminCap { _session: PhantomData }
+        AdminCap {
+            _session: PhantomData,
+        }
     }
 }
 
@@ -56,6 +58,8 @@ where
 
 impl AuthenticatedSession {
     pub fn admin_cap(&self) -> AdminCap<'_> {
-        AdminCap { _session: PhantomData }
+        AdminCap {
+            _session: PhantomData,
+        }
     }
 }
