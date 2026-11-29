@@ -3,15 +3,19 @@
 //! `/calendar.ics` is public and has only when the van is taken. The admin feed
 //! adds who reserved it. Calendar apps can't log in, so its URL carries a
 //! secret token that an admin generates on `/admin`.
+//!
+//! Both are in English unless `?lang=fi` asks for Finnish; the texts are in
+//! `texts`.
 
 use axum::{
     Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::header,
     response::{IntoResponse, Response},
     routing::get,
 };
 use icalendar::{Calendar, Component, Event, EventLike, EventStatus};
+use serde::Deserialize;
 
 use crate::{
     auth::calendar_token::reservations_for_calendar_token,
@@ -19,6 +23,15 @@ use crate::{
     reservation::{get_reservations_db::get_busy_slots, types::EditKey},
     state::app_state::AppState,
 };
+
+mod texts;
+use texts::Lang;
+
+#[derive(Deserialize)]
+struct FeedQuery {
+    #[serde(default)]
+    lang: Lang,
+}
 
 /// Path of the admin feed for a token.
 pub fn admin_feed_path(token: &EditKey) -> String {
@@ -54,14 +67,20 @@ fn ics_response(calendar: &Calendar, cache: &'static str) -> Response {
         .into_response()
 }
 
-async fn public_feed(State(state): State<AppState>) -> AppResult<Response> {
+async fn public_feed(
+    State(state): State<AppState>,
+    Query(query): Query<FeedQuery>,
+) -> AppResult<Response> {
+    let t = query.lang.texts();
     let mut calendar = Calendar::new();
-    calendar.name("Pakuvaraus").ttl(&chrono::Duration::hours(1));
+    calendar
+        .name(t.public_name)
+        .ttl(&chrono::Duration::hours(1));
     for slot in get_busy_slots(&state.db.pool, None, None).await? {
         let summary = if slot.approved {
-            "Van reserved"
+            t.reserved
         } else {
-            "Van reserved (pending)"
+            t.reserved_pending
         };
         calendar.push(
             Event::with_uid(&format!("reservation-{}@pakuvaraus", slot.id))
@@ -78,7 +97,9 @@ async fn public_feed(State(state): State<AppState>) -> AppResult<Response> {
 async fn admin_feed(
     State(state): State<AppState>,
     Path(file): Path<String>,
+    Query(query): Query<FeedQuery>,
 ) -> AppResult<Response> {
+    let t = query.lang.texts();
     let raw = file.strip_suffix(".ics").unwrap_or(&file);
     let token = EditKey::parse(raw).ok_or(AppError::NotFound)?;
     let reservations = reservations_for_calendar_token(&state.db.pool, &token)
@@ -87,21 +108,22 @@ async fn admin_feed(
 
     let admin_url = format!("{}/admin", state.config.base_url.trim_end_matches('/'));
     let mut calendar = Calendar::new();
-    calendar
-        .name("Pakuvaraus (admin)")
-        .ttl(&chrono::Duration::hours(1));
+    calendar.name(t.admin_name).ttl(&chrono::Duration::hours(1));
     for r in reservations {
         if r.cancelled {
             continue;
         }
-        let pending = if r.approved { "" } else { " (pending)" };
-        let guild = if r.internal { " [guild]" } else { "" };
+        let pending = if r.approved { "" } else { t.pending_suffix };
+        let guild = if r.internal { t.guild_suffix } else { "" };
         let description = format!(
-            "Email: {}\nGuild use: {}\nStatus: {}\nReservation {} on {admin_url}",
+            "{}: {}\n{}: {}\n{}: {}\n{}",
+            t.email,
             r.email.as_str(),
-            if r.internal { "yes" } else { "no" },
-            if r.approved { "approved" } else { "pending" },
-            r.id,
+            t.guild_use,
+            if r.internal { t.yes } else { t.no },
+            t.status,
+            if r.approved { t.approved } else { t.pending },
+            (t.reservation_on)(r.id, &admin_url),
         );
         calendar.push(
             Event::with_uid(&format!("reservation-{}@pakuvaraus", r.id))
