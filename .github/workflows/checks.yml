@@ -4,6 +4,9 @@ name: Checks
 on:
   pull_request:
   workflow_call:
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -17,15 +20,13 @@ jobs:
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            keep-outputs = true
 
-      - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@v7
+      - name: Setup Cachix
+        uses: cachix/cachix-action@v17
         with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '**/flake.lock', '**/Cargo.toml', '**/Cargo.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}
+          name: pakuvaraus
+          authToken: "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.CACHIX_AUTH_TOKEN || '' }}"
+          skipPush: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
       - name: Run flake checks
         run: nix flake check -L
