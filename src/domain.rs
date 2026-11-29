@@ -1,12 +1,10 @@
 mod email;
-mod hetu;
 mod non_empty_text;
 mod phone;
 mod simple;
 mod time_range;
 
 pub use email::*;
-pub use hetu::*;
 pub use non_empty_text::*;
 pub use phone::*;
 pub use simple::*;
@@ -14,8 +12,6 @@ pub use time_range::*;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParseError {
-    #[error("invalid hetu")]
-    Hetu,
     #[error("invalid phone number")]
     Phone,
     #[error("invalid email")]

@@ -1,4 +1,4 @@
-use crate::domain::{Address, Email, FullName, Hetu, Phone, TimeRange};
+use crate::domain::{Address, Email, FullName, Phone, TimeRange};
 use crate::reservation::types::CreateReservation;
 
 use super::typstworld::TypstWorld;
@@ -16,7 +16,6 @@ pub struct ContractInputs {
     pub(crate) address: Address,
     pub(crate) phone_number: Phone,
     pub(crate) email: Email,
-    pub(crate) hetu: Hetu,
     pub(crate) timerange: TimeRange,
     pub(crate) used_outside_finland: bool,
 }
@@ -28,7 +27,6 @@ impl From<CreateReservation> for ContractInputs {
             address: value.address,
             phone_number: value.phone_number,
             email: value.email,
-            hetu: value.hetu,
             timerange: value.time,
             used_outside_finland: value.used_outside_finland,
         }
@@ -45,7 +43,6 @@ impl From<ContractInputs> for Dict {
             info.phone_number.to_string().into_value(),
         );
         d.insert("email".into(), info.email.as_str().into_value());
-        d.insert("hetu".into(), info.hetu.as_str().into_value());
         d.insert(
             "start_time".into(),
             info.timerange.start().to_string().into_value(),
