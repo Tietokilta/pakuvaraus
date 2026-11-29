@@ -139,7 +139,24 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
     seed(&pool).await;
     let (server, _) = create_test_server(pool);
 
-    let res = server.get("/calendar.ics").await;
+    let en = ["Van reserved", "Van reserved (pending)"];
+    let fi = ["Paku varattu", "Paku varattu (odottaa hyväksyntää)"];
+    // Feeds ignored the query before languages, so no query may break one
+    for (path, summaries) in [
+        ("/calendar.ics", en),
+        ("/calendar.ics?lang=en", en),
+        ("/calendar.ics?lang=en-US", en),
+        ("/calendar.ics?lang=", en),
+        ("/calendar.ics?lang=%FF&lang&x=1", en),
+        ("/calendar.ics?lang=fi", fi),
+        ("/calendar.ics?lang=FI", fi),
+    ] {
+        check_public_feed(&server, path, summaries).await;
+    }
+}
+
+async fn check_public_feed(server: &TestServer, path: &str, summaries: [&str; 2]) {
+    let res = server.get(path).await;
     res.assert_status_ok();
     assert!(res.content_type().starts_with("text/calendar"));
     let body = res.text();
@@ -150,7 +167,7 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
     for (name, value) in &lines {
         let allowed = match name.as_str() {
             "BEGIN" | "END" => ["VCALENDAR", "VEVENT"].contains(&value.as_str()),
-            "SUMMARY" => ["Van reserved", "Van reserved (pending)"].contains(&value.as_str()),
+            "SUMMARY" => summaries.contains(&value.as_str()),
             "STATUS" => ["TENTATIVE", "CONFIRMED"].contains(&value.as_str()),
             "NAME" | "X-WR-CALNAME" => value == "Pakuvaraus",
             "UID" => value
@@ -169,6 +186,16 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
         };
         assert!(allowed, "unexpected line {name}:{value} in:\n{body}");
     }
+    let found: Vec<&str> = lines
+        .iter()
+        .filter(|(n, _)| n == "SUMMARY")
+        .map(|(_, v)| v.as_str())
+        .collect();
+    assert_eq!(
+        found,
+        [summaries[1], summaries[0], summaries[1]],
+        "pending, approved, pending"
+    );
 
     let starts: Vec<&str> = lines
         .iter()
@@ -252,6 +279,93 @@ async fn admin_feed_needs_a_current_token(pool: PgPool) {
         .await
         .unwrap();
     anon.get(&second).await.assert_status_not_found();
+}
+
+fn sorted<T: Ord>(mut v: Vec<T>) -> Vec<T> {
+    v.sort_unstable();
+    v
+}
+
+/// The admin feed's texts in each language, English when none is asked for.
+#[sqlx::test]
+async fn admin_feed_texts_per_language(pool: PgPool) {
+    let admin = seed(&pool).await;
+    let (anon, _) = create_test_server(pool.clone());
+    let link = create_link(&admin).await;
+    let ids: Vec<i32> =
+        sqlx::query_scalar("SELECT id FROM reservations WHERE NOT cancelled ORDER BY start_time")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let [pending, approved, guild]: [i32; 3] = ids.try_into().unwrap();
+
+    // A bad token stays a 404 whatever the language
+    let unknown = format!("/calendar/admin/{}.ics?lang=fi", EditKey::new().as_str());
+    anon.get(&unknown).await.assert_status_not_found();
+
+    // The test server's base URL is empty, so the admin page is just /admin
+    let en = (
+        "Pakuvaraus (admin)",
+        [
+            "Leena Leakcheck (pending)",
+            "Leena Leakcheck",
+            "Leena Leakcheck [guild] (pending)",
+        ],
+        [
+            format!(
+                "Email: {EMAIL}\\nGuild use: no\\nStatus: pending\\nReservation {pending} on /admin"
+            ),
+            format!(
+                "Email: {EMAIL}\\nGuild use: no\\nStatus: approved\\nReservation {approved} on /admin"
+            ),
+            format!(
+                "Email: {EMAIL}\\nGuild use: yes\\nStatus: pending\\nReservation {guild} on /admin"
+            ),
+        ],
+    );
+    let fi = (
+        "Pakuvaraus (ylläpito)",
+        [
+            "Leena Leakcheck (odottaa hyväksyntää)",
+            "Leena Leakcheck",
+            "Leena Leakcheck [killan käyttöön] (odottaa hyväksyntää)",
+        ],
+        [
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: ei\\nTila: odottaa hyväksyntää\\nVaraus {pending} sivulla /admin"
+            ),
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: ei\\nTila: hyväksytty\\nVaraus {approved} sivulla /admin"
+            ),
+            format!(
+                "Sähköposti: {EMAIL}\\nKillan käyttöön: kyllä\\nTila: odottaa hyväksyntää\\nVaraus {guild} sivulla /admin"
+            ),
+        ],
+    );
+    for (query, (name, summaries, descriptions)) in
+        [("", &en), ("?lang=en-US", &en), ("?lang=fi", &fi)]
+    {
+        let res = anon.get(&format!("{link}{query}")).await;
+        res.assert_status_ok();
+        let lines = ics_lines(&res.text());
+        // Sorted, as the admin feed has no fixed order
+        let values = |key: &str| -> Vec<String> {
+            sorted(
+                lines
+                    .iter()
+                    .filter(|(n, _)| n == key)
+                    .map(|(_, v)| v.clone())
+                    .collect(),
+            )
+        };
+        assert_eq!(values("NAME"), [*name], "{query}");
+        assert_eq!(values("SUMMARY"), sorted(summaries.to_vec()), "{query}");
+        assert_eq!(
+            values("DESCRIPTION"),
+            sorted(descriptions.to_vec()),
+            "{query}"
+        );
+    }
 }
 
 /// A name with line breaks stays on one line, so the feed stays valid.

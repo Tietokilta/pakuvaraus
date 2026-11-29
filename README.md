@@ -99,3 +99,4 @@ curl 'http://127.0.0.1:3000/reservations?from=2025-10-20T00:00:00Z&to=2025-10-27
 
 - `/calendar.ics` is public and has the same reserved times as `GET /reservations`, without personal data.
 - Each admin can create a private feed URL on `/admin` that adds the name, email and status of each reservation. Calendar apps can't log in, so the URL contains a secret token; only its hash is stored, and creating a new URL revokes the old one.
+- Both feeds are in English; add `?lang=fi` for Finnish. The texts are in `src/calendar/texts.rs`.
