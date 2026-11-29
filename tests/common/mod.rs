@@ -49,7 +49,7 @@ pub fn create_test_server_with_sender(pool: PgPool, sender: Arc<dyn EmailSender>
         db: DbService { pool },
         email: email_service,
         config: AppConfig {
-            base_url: "".to_string(),
+            base_url: String::new(),
         },
     };
     let app = pakuvaraus::app(state);
