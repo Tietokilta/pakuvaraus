@@ -21,6 +21,14 @@ box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 width: 320px;
 }
 
+.card.admin-card {
+  margin: 20px auto;
+  width: calc(100% - 40px);
+  max-width: 1600px;
+  padding: 24px 30px;
+  box-sizing: border-box;
+}
+
 /* Form styling */
 .form {
 display: flex;
@@ -71,10 +79,18 @@ background-color: #357abd;
 /* Table container (outer box) */
 .scroll-box {
   max-height: 250px;
-  overflow-y: auto;
+  overflow: auto;
   border: 1px solid #ccc;
   border-radius: 6px;
   margin-top: 10px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
 }
 
 /* Table layout */
