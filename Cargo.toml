@@ -61,6 +61,7 @@ rand = "0.10.3"
 sha2 = "0.11.1"
 utoipa = { version = "6", features = ["axum_extras", "chrono"] }
 utoipa-axum = "0.3"
+icalendar = { version = "0.17.17", default-features = false }
 
 [dev-dependencies]
 axum-test = "18.2.1" # highest supported by axum 0.8.5

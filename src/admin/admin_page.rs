@@ -12,7 +12,7 @@ use crate::reservation::{
     overlap::{distribute_overlaps, find_overlaps},
     types::SortedReservations,
 };
-use crate::user::get_users_db::get_users;
+use crate::user::{calendar_token_db::has_calendar_token, get_users_db::get_users};
 use crate::{
     auth::auth_session::AuthenticatedSession,
     error::{AppError, AppResult},
@@ -26,6 +26,8 @@ struct AdminTemplate<'a> {
     cancelled_reservations: Vec<ReservationView>,
     admins: Vec<UserView>,
     username: &'a str,
+    public_feed_url: String,
+    has_calendar_link: bool,
 }
 
 pub async fn admin_page(auth_session: AuthenticatedSession) -> AppResult<Html<String>> {
@@ -34,6 +36,16 @@ pub async fn admin_page(auth_session: AuthenticatedSession) -> AppResult<Html<St
     let cap = auth_session.admin_cap();
     let res = SortedReservations::new(get_reservations(&cap, &db_pool).await?);
     let admins = get_users(&db_pool).await?;
+    let has_calendar_link = has_calendar_token(db_pool, user.id).await?;
+    let public_feed_url = format!(
+        "{}/calendar.ics",
+        auth_session
+            .session
+            .backend
+            .config
+            .base_url
+            .trim_end_matches('/')
+    );
     let overlaps = find_overlaps(&res);
     let res_overlaps = distribute_overlaps(&res, overlaps);
 
@@ -61,6 +73,8 @@ pub async fn admin_page(auth_session: AuthenticatedSession) -> AppResult<Html<St
                 .map(|u| UserView::from_domain(u.id, u.username.clone()))
                 .collect(),
             username: user.username.as_str(),
+            public_feed_url,
+            has_calendar_link,
         }
         .render()?,
     ))

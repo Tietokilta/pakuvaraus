@@ -13,7 +13,7 @@ pub async fn set_password(
 ) -> Result<UpdateOutcome, DbError> {
     debug!(user_id, "Try to set user password");
     let res = sqlx::query!(
-        "UPDATE users SET password = $1 WHERE id = $2",
+        "UPDATE users SET password = $1, calendar_token_hash = NULL WHERE id = $2",
         password.as_str(),
         user_id,
     )

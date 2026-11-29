@@ -10,6 +10,7 @@ use crate::state::app_state::AppState;
 mod admin;
 mod api;
 pub mod auth;
+mod calendar;
 mod contract;
 pub mod db;
 pub mod domain;
@@ -45,6 +46,7 @@ pub fn app(app_state: AppState) -> Router {
         ))
         .merge(api::routes::router())
         .merge(public::routes::router())
+        .merge(calendar::router())
         .route("/openapi.json", get(|| async { Json(openapi()) }))
         .with_state(app_state)
         .merge(login::routes::router())

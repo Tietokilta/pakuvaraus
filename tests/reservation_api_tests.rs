@@ -3,6 +3,8 @@ use std::sync::Arc;
 use pakuvaraus::{
     auth::auth_session::AdminCap,
     reservation::{
+        approve_reservation_db::approve_reservation,
+        edit_reservation_db::set_cancel_by_id,
         get_reservations_db::{get_reservation_by_id, get_reservations},
         types::Reservation,
     },
@@ -357,22 +359,77 @@ async fn cancel_rejects_bad_keys(pool: PgPool) {
 #[sqlx::test]
 async fn list_reservations_exposes_only_times(pool: PgPool) {
     let (server, _) = create_test_server(pool.clone());
-    insert_reservation(&pool, "2026-10-12T10:00:00Z", "2026-10-12T12:00:00Z", true).await;
     insert_reservation(&pool, "2026-10-13T10:00:00Z", "2026-10-13T12:00:00Z", false).await;
+    insert_reservation(&pool, "2026-10-12T10:00:00Z", "2026-10-12T12:00:00Z", true).await;
 
     let res = server.get("/reservations").await;
     res.assert_status_ok();
     assert!(res.content_type().starts_with("application/json"));
 
-    let mut items = res.json::<Vec<Value>>();
-    items.sort_by_key(|v| v["start_time"].as_str().unwrap().to_owned());
+    // Ordered by start time
     assert_eq!(
-        items,
-        vec![
-            json!({ "start_time": "2026-10-12T10:00:00Z", "end_time": "2026-10-12T12:00:00Z" }),
-            json!({ "start_time": "2026-10-13T10:00:00Z", "end_time": "2026-10-13T12:00:00Z" }),
-        ]
+        res.json::<Value>(),
+        json!([
+            { "start_time": "2026-10-12T10:00:00Z", "end_time": "2026-10-12T12:00:00Z", "internal": true, "approved": false },
+            { "start_time": "2026-10-13T10:00:00Z", "end_time": "2026-10-13T12:00:00Z", "internal": false, "approved": false },
+        ])
     );
+}
+
+#[sqlx::test]
+async fn list_reservations_filters_range_and_cancelled(pool: PgPool) {
+    let (server, _) = create_test_server(pool.clone());
+    let cap = AdminCap::for_test();
+
+    let inside =
+        insert_reservation(&pool, "2026-10-12T15:00:00Z", "2026-10-12T18:00:00Z", true).await;
+    approve_reservation(&cap, &pool, true, inside.id)
+        .await
+        .unwrap()
+        .ok_or(())
+        .unwrap();
+    // Starts before `from` but ends inside the range
+    insert_reservation(&pool, "2026-10-11T20:00:00Z", "2026-10-12T01:00:00Z", false).await;
+    let cancelled =
+        insert_reservation(&pool, "2026-10-13T08:00:00Z", "2026-10-13T09:00:00Z", false).await;
+    assert!(
+        set_cancel_by_id(&cap, &pool, cancelled.id, true)
+            .await
+            .unwrap()
+    );
+    // Ends exactly at `from`, so it does not overlap
+    insert_reservation(&pool, "2026-10-11T10:00:00Z", "2026-10-12T00:00:00Z", true).await;
+    // Starts exactly at `to`, so it does not overlap either
+    insert_reservation(&pool, "2026-10-19T00:00:00Z", "2026-10-19T09:00:00Z", false).await;
+
+    let res = server
+        .get("/reservations?from=2026-10-12T00:00:00Z&to=2026-10-19T00:00:00Z")
+        .await;
+    res.assert_status_ok();
+    res.assert_json(&json!([
+        { "start_time": "2026-10-11T20:00:00Z", "end_time": "2026-10-12T01:00:00Z", "internal": false, "approved": false },
+        { "start_time": "2026-10-12T15:00:00Z", "end_time": "2026-10-12T18:00:00Z", "internal": true, "approved": true },
+    ]));
+
+    // Without a range, everything except the cancelled reservation
+    let all: Vec<Value> = server.get("/reservations").await.json();
+    assert_eq!(all.len(), 4);
+
+    // An empty or reversed range overlaps nothing, even a reservation around it
+    for range in [
+        "from=2026-10-12T16:00:00Z&to=2026-10-12T16:00:00Z",
+        "from=2026-10-12T17:00:00Z&to=2026-10-12T16:00:00Z",
+    ] {
+        server
+            .get(&format!("/reservations?{range}"))
+            .await
+            .assert_json(&json!([]));
+    }
+
+    server
+        .get("/reservations?from=yesterday")
+        .await
+        .assert_status_bad_request();
 }
 
 #[sqlx::test]

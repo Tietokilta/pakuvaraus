@@ -74,19 +74,19 @@ impl<'a> From<&'a CreateReservation> for ReservationEmail<'a> {
     }
 }
 
+/// When the van is taken, without personal data.
 #[derive(Serialize, ToSchema)]
 pub struct ReservationItem {
+    /// Only for the public calendar feed's stable event UIDs
+    #[serde(skip)]
+    pub id: i32,
     pub start_time: DateTime<Utc>,
     pub end_time: DateTime<Utc>,
-}
-
-impl From<Reservation> for ReservationItem {
-    fn from(r: Reservation) -> Self {
-        Self {
-            start_time: r.start_time,
-            end_time: r.end_time,
-        }
-    }
+    /// Reserved for guild use. A member's reservation can't overlap a guild
+    /// one, but a guild reservation may overlap a member's.
+    pub internal: bool,
+    /// Approved by an admin; otherwise the request is still pending
+    pub approved: bool,
 }
 
 //Overlaps
