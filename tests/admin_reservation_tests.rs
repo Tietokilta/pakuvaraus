@@ -1,6 +1,9 @@
-use pakuvaraus::reservation::{
-    approve_reservation_db::approve_reservation, edit_reservation_db::set_cancel_by_id,
-    get_reservations_db::get_reservation_by_id, types::Reservation,
+use pakuvaraus::{
+    auth::auth_session::AdminCap,
+    reservation::{
+        approve_reservation_db::approve_reservation, edit_reservation_db::set_cancel_by_id,
+        get_reservations_db::get_reservation_by_id, types::Reservation,
+    },
 };
 use reqwest::{Method, StatusCode};
 use sqlx::PgPool;
@@ -10,14 +13,18 @@ use crate::common::{ADMIN_USER, create_authed_test_server, fixtures::insert_rese
 mod common;
 
 async fn fetch(pool: &PgPool, id: i32) -> Reservation {
-    get_reservation_by_id(pool, id)
+    get_reservation_by_id(&AdminCap::for_test(), pool, id)
         .await
         .expect("fetching reservation to work")
         .expect("reservation to exist")
 }
 
 async fn cancel(pool: &PgPool, id: i32) {
-    assert!(set_cancel_by_id(pool, id, true).await.unwrap());
+    assert!(
+        set_cancel_by_id(&AdminCap::for_test(), pool, id, true)
+            .await
+            .unwrap()
+    );
 }
 
 /// The part of the admin page from the `<h2>` heading to the next `<h2>`.
@@ -47,7 +54,7 @@ async fn admin_page_sorts_reservations_into_sections(pool: PgPool) {
         insert_reservation(&pool, "2026-10-13T10:00:00Z", "2026-10-13T12:00:00Z", true).await;
     let cancelled =
         insert_reservation(&pool, "2026-10-14T10:00:00Z", "2026-10-14T12:00:00Z", false).await;
-    approve_reservation(&pool, true, approved.id)
+    approve_reservation(&AdminCap::for_test(), &pool, true, approved.id)
         .await
         .unwrap()
         .ok_or(())

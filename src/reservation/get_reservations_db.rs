@@ -1,11 +1,15 @@
 use sqlx::postgres::PgPool;
 
 use crate::{
+    auth::auth_session::AdminCap,
     db::DbError,
     reservation::types::{EditKeyHash, Reservation, ReservationItem},
 };
 
-pub async fn get_reservations(db_pool: &PgPool) -> Result<Vec<Reservation>, DbError> {
+pub async fn get_reservations(
+    _cap: &AdminCap<'_>,
+    db_pool: &PgPool,
+) -> Result<Vec<Reservation>, DbError> {
     let res = sqlx::query_as!(
         Reservation,
         r#"
@@ -18,7 +22,21 @@ pub async fn get_reservations(db_pool: &PgPool) -> Result<Vec<Reservation>, DbEr
     Ok(res)
 }
 
+pub async fn get_reservation_items(db_pool: &PgPool) -> Result<Vec<ReservationItem>, DbError> {
+    let res = sqlx::query_as!(
+        ReservationItem,
+        r#"
+        SELECT start_time, end_time
+        FROM reservations
+        "#
+    )
+    .fetch_all(db_pool)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_reservation_by_id(
+    _cap: &AdminCap<'_>,
     db_pool: &PgPool,
     id: i32,
 ) -> Result<Option<Reservation>, DbError> {

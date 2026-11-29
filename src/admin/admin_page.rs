@@ -29,9 +29,10 @@ struct AdminTemplate<'a> {
 }
 
 pub async fn admin_page(auth_session: AuthenticatedSession) -> AppResult<Html<String>> {
-    let user = auth_session.user;
-    let db_pool = auth_session.session.backend.db.pool;
-    let res = SortedReservations::new(get_reservations(&db_pool).await?);
+    let user = &auth_session.user;
+    let db_pool = &auth_session.session.backend.db.pool;
+    let cap = auth_session.admin_cap();
+    let res = SortedReservations::new(get_reservations(&cap, &db_pool).await?);
     let admins = get_users(&db_pool).await?;
     let overlaps = find_overlaps(&res);
     let res_overlaps = distribute_overlaps(&res, overlaps);
@@ -70,6 +71,7 @@ pub async fn approve_reservation(
     Path(id): Path<i32>,
 ) -> AppResult<Redirect> {
     crate::reservation::approve_reservation_db::approve_reservation(
+        &auth_session.admin_cap(),
         &auth_session.session.backend.db.pool,
         true,
         id,

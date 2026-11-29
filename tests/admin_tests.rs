@@ -1,5 +1,5 @@
 use pakuvaraus::{
-    auth::register_user::register_user,
+    auth::{auth_session::AdminCap, register_user::register_user},
     domain::Username,
     reservation::{
         add_reservation_db::add_reservation, get_reservations_db::get_reservation_by_id,
@@ -177,7 +177,7 @@ async fn remove_reservation_works(pool: PgPool) {
         .assert_status_in_range(200..400);
 
     assert!(
-        get_reservation_by_id(&pool, reservation.id)
+        get_reservation_by_id(&AdminCap::for_test(), &pool, reservation.id)
             .await
             .expect("fetching reservation from db to work")
             .is_none()
@@ -189,7 +189,7 @@ async fn remove_reservation_rejects_nonexistent(pool: PgPool) {
     let (server, _) = common::create_authed_test_server(pool.clone()).await;
     let id = 0x1337;
     assert!(
-        get_reservation_by_id(&pool, id)
+        get_reservation_by_id(&AdminCap::for_test(), &pool, id)
             .await
             .expect("fetching reservation from db to work")
             .is_none()

@@ -5,12 +5,26 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_login::AuthSession;
+use std::marker::PhantomData;
 use tracing::info;
 
 use crate::{
     auth::login_redirect::LoginRedirect, error::AppError, state::app_state::AppState,
     user::types::User,
 };
+
+pub struct AdminCap<'s> {
+    _session: PhantomData<&'s AuthenticatedSession>,
+}
+
+impl AdminCap<'static> {
+    #[cfg(any(test, feature = "test-utils"))]
+    pub fn for_test() -> Self {
+        AdminCap {
+            _session: PhantomData,
+        }
+    }
+}
 
 pub struct AuthenticatedSession {
     pub session: AuthSession<AppState>,
@@ -39,5 +53,13 @@ where
         }
         info!("Validation failed");
         Err(LoginRedirect.into_response())
+    }
+}
+
+impl AuthenticatedSession {
+    pub fn admin_cap(&self) -> AdminCap<'_> {
+        AdminCap {
+            _session: PhantomData,
+        }
     }
 }
