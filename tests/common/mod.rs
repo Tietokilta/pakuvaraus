@@ -13,7 +13,7 @@ use pakuvaraus::{
         config::EmailConfig,
         service::{EmailSender, EmailService},
     },
-    state::app_state::AppState,
+    state::{app_state::AppState, config::AppConfig},
     user::get_users_db::get_user_by_name,
 };
 use serde_json::json;
@@ -48,6 +48,9 @@ pub fn create_test_server_with_sender(pool: PgPool, sender: Arc<dyn EmailSender>
     let state = AppState {
         db: DbService { pool },
         email: email_service,
+        config: AppConfig {
+            base_url: "".to_string(),
+        },
     };
     let app = pakuvaraus::app(state);
     TestServer::new(app).unwrap()
