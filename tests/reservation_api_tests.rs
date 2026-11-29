@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
-use pakuvaraus::reservation::{
+use pakuvaraus::{
+    auth::auth_session::AdminCap,
+    reservation::{
     get_reservations_db::{get_reservation_by_id, get_reservations},
     types::Reservation,
-};
+}};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -15,7 +17,7 @@ use crate::common::{
 mod common;
 
 async fn db_reservations(pool: &PgPool) -> Vec<Reservation> {
-    get_reservations(pool)
+    get_reservations(&AdminCap::for_test(), pool)
         .await
         .expect("fetching reservations to work")
 }
@@ -346,7 +348,7 @@ async fn cancel_rejects_bad_keys(pool: PgPool) {
         );
     }
 
-    let r = get_reservation_by_id(&pool, r.id).await.unwrap().unwrap();
+    let r = get_reservation_by_id(&AdminCap::for_test(), &pool, r.id).await.unwrap().unwrap();
     assert!(!r.cancelled);
 }
 

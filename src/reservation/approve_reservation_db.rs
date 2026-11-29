@@ -1,8 +1,10 @@
 use sqlx::postgres::PgPool;
 
+use crate::auth::auth_session::AdminCap;
 use crate::db::{DbError, UpdateOutcome};
 
 pub async fn approve_reservation(
+    _cap: &AdminCap<'_>,
     db_pool: &PgPool,
     state: bool,
     id: i32,
