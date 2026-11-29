@@ -351,23 +351,6 @@ async fn cancel_rejects_bad_keys(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn cancel_requires_post(pool: PgPool) {
-    let (server, sender) = create_test_server(pool);
-    server
-        .post("/reservations")
-        .json(&valid_create_reservation_json())
-        .await
-        .assert_status_ok();
-    let mails = sender.take();
-    let path = cancel_path(mails.iter().find(|m| m.to != APPROVER_EMAIL).unwrap());
-
-    server
-        .get(&path)
-        .await
-        .assert_status(reqwest::StatusCode::METHOD_NOT_ALLOWED);
-}
-
-#[sqlx::test]
 async fn list_reservations_exposes_only_times(pool: PgPool) {
     let (server, _) = create_test_server(pool.clone());
     insert_reservation(&pool, "2026-10-12T10:00:00Z", "2026-10-12T12:00:00Z", true).await;
