@@ -1,4 +1,7 @@
-use axum_test::TestServer;
+// Each test binary uses a different subset of these helpers.
+#![allow(dead_code)]
+
+use axum_test::{TestResponse, TestServer};
 use pakuvaraus::{
     auth::{
         password::check_plain_password,
@@ -6,7 +9,10 @@ use pakuvaraus::{
     },
     db::service::DbService,
     domain::Username,
-    email::{config::EmailConfig, service::EmailService},
+    email::{
+        config::EmailConfig,
+        service::{EmailSender, EmailService},
+    },
     state::app_state::AppState,
     user::get_users_db::get_user_by_name,
 };
@@ -28,8 +34,12 @@ pub fn new_password(s: &str) -> NewPassword {
 
 pub fn create_test_server(pool: PgPool) -> (TestServer, Arc<TestSender>) {
     let sender = Arc::new(TestSender::new());
+    (create_test_server_with_sender(pool, sender.clone()), sender)
+}
+
+pub fn create_test_server_with_sender(pool: PgPool, sender: Arc<dyn EmailSender>) -> TestServer {
     let email_service = EmailService {
-        sender: sender.clone(),
+        sender,
         config: EmailConfig {
             enabled: true,
             approver_email: email::APPROVER_EMAIL.parse().unwrap(),
@@ -40,7 +50,7 @@ pub fn create_test_server(pool: PgPool) -> (TestServer, Arc<TestSender>) {
         email: email_service,
     };
     let app = pakuvaraus::app(state);
-    (TestServer::new(app).unwrap(), sender)
+    TestServer::new(app).unwrap()
 }
 
 pub async fn create_authed_test_server(pool: PgPool) -> (TestServer, Arc<TestSender>) {
@@ -48,16 +58,19 @@ pub async fn create_authed_test_server(pool: PgPool) -> (TestServer, Arc<TestSen
     let (mut server, sender) = create_test_server(pool);
     server.save_cookies();
 
-    let creds: Credentials = Credentials {
-        username: Username::try_from(ADMIN_USER.to_string())
-            .expect("ADMIN_USER to be a valid username"),
-        password: ADMIN_PASS.to_string().into(),
-    };
-
-    let res = server.post("/login").form(&creds).await;
-    res.assert_status_in_range(300..400);
+    login(&server, ADMIN_USER, ADMIN_PASS)
+        .await
+        .assert_status_in_range(300..400);
 
     (server, sender)
+}
+
+pub async fn login(server: &TestServer, username: &str, password: &str) -> TestResponse {
+    let creds = Credentials {
+        username: Username::try_from(username.to_string()).expect("a valid username"),
+        password: password.to_string().into(),
+    };
+    server.post("/login").form(&creds).await
 }
 
 pub async fn create_admin(pool: &PgPool) {
