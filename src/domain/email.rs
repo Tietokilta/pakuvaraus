@@ -3,8 +3,9 @@ use std::str::FromStr;
 use super::ParseError;
 use serde::Deserialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, sqlx::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, sqlx::Type, utoipa::ToSchema)]
 #[sqlx(transparent)]
+#[schema(format = Email)]
 #[serde(try_from = "String")]
 pub struct Email(String);
 

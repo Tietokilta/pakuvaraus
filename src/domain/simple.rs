@@ -4,12 +4,13 @@ use serde::{Deserialize, Serialize};
 macro_rules! nonemptytext_newtype {
     ($(
         $(#[$meta:meta])*
-        $name:ident($max:literal) $(validate_with $validate:expr)?;
+        $name:ident($max:tt) $(validate_with $validate:expr)?;
     )+) => {
         $(
             $(#[$meta])*
-            #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, sqlx::Type)]
+            #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, sqlx::Type, utoipa::ToSchema)]
             #[sqlx(transparent)]
+            #[schema(value_type = String, min_length = 1, max_length = $max)]
             #[serde(try_from = "String")]
             pub struct $name(NonEmptyText<$max>);
 

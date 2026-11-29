@@ -9,7 +9,7 @@ use crate::{
         ContractEmail, ReservationConfirmationEmail, ReservationEmail, send_contract_email,
         send_reservation_email,
     },
-    error::AppResult,
+    error::{AppResult, ErrorResponse},
     reservation::types::{CreateReservation, EditKey},
     state::app_state::AppState,
 };
@@ -22,6 +22,27 @@ pub fn cancel_link(base: &str, key: &EditKey) -> String {
     )
 }
 
+/// Request a reservation.
+///
+/// Generates the rental contract, emails it to the approver, and emails the
+/// requester a confirmation with a cancel link. The reservation stays pending
+/// until an admin approves it.
+#[utoipa::path(
+    post,
+    operation_id = "createReservation",
+    path = "/reservations",
+    tag = "reservations",
+    request_body = CreateReservation,
+    responses(
+        (status = OK, description = "Reservation requested. The response body is empty."),
+        (status = BAD_REQUEST, description = "The body is not valid JSON", body = String, content_type = "text/plain"),
+        (status = CONFLICT, description = "The time overlaps another reservation", body = ErrorResponse),
+        (status = PAYLOAD_TOO_LARGE, description = "The body is larger than the server accepts", body = String, content_type = "text/plain"),
+        (status = UNSUPPORTED_MEDIA_TYPE, description = "The `Content-Type` header is not `application/json`", body = String, content_type = "text/plain"),
+        (status = UNPROCESSABLE_ENTITY, description = "A field is missing or invalid; the message names the problem", body = String, content_type = "text/plain"),
+        (status = INTERNAL_SERVER_ERROR, description = "Internal server error", body = ErrorResponse),
+    )
+)]
 pub async fn make_reservation(
     State(state): State<AppState>,
     Json(payload): Json<CreateReservation>,

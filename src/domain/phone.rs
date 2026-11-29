@@ -3,7 +3,9 @@ use phonenumber::{Mode, PhoneNumber};
 use serde::Deserialize;
 use std::fmt;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// Phone number; a number without a country code is read as Finnish
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[schema(value_type = String)]
 #[serde(try_from = "String")]
 pub struct Phone(PhoneNumber);
 impl Phone {
