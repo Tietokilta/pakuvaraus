@@ -1,8 +1,10 @@
-use chrono::DateTime;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
+use chrono_tz::Europe::Helsinki;
 
 pub fn format_time(dt: DateTime<Utc>) -> String {
-    dt.format("%Y-%m-%d %H:%M").to_string()
+    dt.with_timezone(&Helsinki)
+        .format("%Y-%m-%d %H:%M %:z")
+        .to_string()
 }
 
 pub fn format_duration(dur: chrono::Duration) -> String {

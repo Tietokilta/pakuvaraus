@@ -60,8 +60,8 @@ async fn admin_page_sorts_reservations_into_sections(pool: PgPool) {
 
     let pending_html = section(&html, "Pending reservations");
     let pending_row = row(pending_html, pending.id);
-    assert!(pending_row.contains("2026-10-12 10:00"));
-    assert!(pending_row.contains("2026-10-12 12:30"));
+    assert!(pending_row.contains("2026-10-12 13:00 +03:00"));
+    assert!(pending_row.contains("2026-10-12 15:30 +03:00"));
     assert!(pending_row.contains("2h 30m"));
     assert!(pending_row.contains("teemu.teekkari@aalto.fi"));
     assert!(pending_row.contains(&format!("/admin/reservations/{}/approve", pending.id)));

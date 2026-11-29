@@ -7,7 +7,7 @@
   </head>
 
   <body>
-    <div class="card" style="margin: 20px auto; width: 700px;">
+    <div class="card admin-card">
       <!-- TOP BAR -->
       <div class="topbar">
         <p><strong>Logged in as admin:</strong> {{username}}</p>
@@ -33,7 +33,7 @@
               <tr>
                 <td>{{ admin.id }}</td>
                 <td><strong>{{ admin.username }}</strong></td>
-                <td>
+                <td class="nowrap">
                   <form method="post" action="/admin/{{ admin.id }}/remove" class="inline"
                         onsubmit="return confirm('Remove administrator?')">
                     <button type="submit" class="action danger">delete</button>
@@ -72,19 +72,19 @@
               {% for r in reservations %}
               <tr>
                 <td>{{ r.id }}</td>
-                <td>{{ r.start_time }}</td>
-                <td>{{ r.end_time }}</td>
-                <td>{{ r.duration }}</td>
-                <td>{{ r.email }}</td>
+                <td class="nowrap">{{ r.start_time }}</td>
+                <td class="nowrap">{{ r.end_time }}</td>
+                <td class="nowrap">{{ r.duration }}</td>
+                <td class="wrap-anywhere">{{ r.email }}</td>
                 <td>{{ r.internal }}</td>
                 <td>
                   {% for o in r.overlaps %}
-                    <div>
+                    <div class="nowrap">
                       {{ o.id }} - ({{ o.duration }})
                     </div>
                   {% endfor %}
                 </td>
-                <td>
+                <td class="nowrap">
                   <form method="post" action="/admin/reservations/{{ r.id }}/cancel" class="inline"
                         onsubmit="return confirm('Cancel reservation?')">
                     <button type="submit" class="action danger">cancel</button>
@@ -121,19 +121,19 @@
               {% for r in approved_reservations %}
               <tr>
                 <td>{{ r.id }}</td>
-                <td>{{ r.start_time }}</td>
-                <td>{{ r.end_time }}</td>
-                <td>{{ r.duration }}</td>
-                <td>{{ r.email }}</td>
+                <td class="nowrap">{{ r.start_time }}</td>
+                <td class="nowrap">{{ r.end_time }}</td>
+                <td class="nowrap">{{ r.duration }}</td>
+                <td class="wrap-anywhere">{{ r.email }}</td>
                 <td>{{ r.internal }}</td>
                 <td>
                   {% for o in r.overlaps %}
-                    <div>
+                    <div class="nowrap">
                       {{ o.id }} - ({{ o.duration }})
                     </div>
                   {% endfor %}
                 </td>
-                <td>
+                <td class="nowrap">
                   <form method="post" action="/admin/reservations/{{ r.id }}/cancel" class="inline"
                         onsubmit="return confirm('Cancel reservation?')">
                     <button type="submit" class="action danger">cancel</button>
@@ -167,19 +167,19 @@
               {% for r in cancelled_reservations %}
               <tr>
                 <td>{{ r.id }}</td>
-                <td>{{ r.start_time }}</td>
-                <td>{{ r.end_time }}</td>
-                <td>{{ r.duration }}</td>
-                <td>{{ r.email }}</td>
+                <td class="nowrap">{{ r.start_time }}</td>
+                <td class="nowrap">{{ r.end_time }}</td>
+                <td class="nowrap">{{ r.duration }}</td>
+                <td class="wrap-anywhere">{{ r.email }}</td>
                 <td>{{ r.internal }}</td>
                 <td>
                   {% for o in r.overlaps %}
-                    <div>
+                    <div class="nowrap">
                       {{ o.id }} - ({{ o.duration }})
                     </div>
                   {% endfor %}
                 </td>
-                <td>
+                <td class="nowrap">
                   <form method="post" action="/admin/reservations/{{ r.id }}/remove" class="inline"
                         onsubmit="return confirm('Permanently delete reservation?')">
                     <button type="submit" class="action danger">delete</button>
