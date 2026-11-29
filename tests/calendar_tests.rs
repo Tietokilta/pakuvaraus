@@ -54,8 +54,9 @@ async fn seed(pool: &PgPool) -> TestServer {
     admin
 }
 
+/// Checks the unfolded body, so a value split across folded lines is found too.
 fn assert_no_personal_data(body: &str) {
-    let lower = body.to_lowercase();
+    let lower = unfold(body).to_lowercase();
     for value in PERSONAL {
         assert!(
             !lower.contains(&value.to_lowercase()),
@@ -64,16 +65,19 @@ fn assert_no_personal_data(body: &str) {
     }
 }
 
-/// The content lines of an iCalendar body, unfolded, as (name, value).
+fn unfold(body: &str) -> String {
+    body.replace("\r\n ", "").replace("\r\n\t", "")
+}
+
+/// The content lines of an iCalendar body, unfolded, as (name with any
+/// parameters, value).
 fn ics_lines(body: &str) -> Vec<(String, String)> {
-    let unfolded = body.replace("\r\n ", "").replace("\r\n\t", "");
-    unfolded
+    unfold(body)
         .split("\r\n")
         .filter(|l| !l.is_empty())
         .map(|l| {
             let (head, value) = l.split_once(':').expect("a content line");
-            let name = head.split(';').next().unwrap();
-            (name.to_owned(), value.to_owned())
+            (head.to_owned(), value.to_owned())
         })
         .collect()
 }
@@ -82,6 +86,7 @@ fn ics_lines(body: &str) -> Vec<(String, String)> {
 async fn create_link(admin: &TestServer) -> String {
     let res = admin.post("/admin/calendar-link").await;
     res.assert_status_ok();
+    assert_eq!(res.header("cache-control"), "private, no-store");
     let html = res.text().replace("&#x2f;", "/").replace("&#47;", "/");
     let start = html
         .find("/calendar/admin/")
@@ -138,8 +143,14 @@ async fn public_feed_has_only_slot_fields(pool: PgPool) {
             "STATUS" => ["TENTATIVE", "CONFIRMED"].contains(&value.as_str()),
             "NAME" | "X-WR-CALNAME" => value == "Pakuvaraus",
             "UID" => value.starts_with("reservation-") && value.ends_with("@pakuvaraus"),
-            "VERSION" | "PRODID" | "CALSCALE" | "REFRESH-INTERVAL" | "X-PUBLISHED-TTL"
-            | "DTSTAMP" | "DTSTART" | "DTEND" => true,
+            "REFRESH-INTERVAL;VALUE=DURATION"
+            | "VERSION"
+            | "PRODID"
+            | "CALSCALE"
+            | "X-PUBLISHED-TTL"
+            | "DTSTAMP"
+            | "DTSTART"
+            | "DTEND" => true,
             _ => false,
         };
         assert!(allowed, "unexpected line {name}:{value} in:\n{body}");
@@ -184,12 +195,7 @@ async fn admin_feed_needs_a_current_token(pool: PgPool) {
     let first = create_link(&admin).await;
     let res = anon.get(&first).await;
     res.assert_status_ok();
-    assert!(
-        res.header("cache-control")
-            .to_str()
-            .unwrap()
-            .contains("private")
-    );
+    assert_eq!(res.header("cache-control"), "private, no-store");
     let body = res.text();
     assert!(body.contains(NAME) && body.contains(EMAIL));
     assert_eq!(
@@ -231,4 +237,33 @@ async fn admin_feed_needs_a_current_token(pool: PgPool) {
         .await
         .unwrap();
     anon.get(&second).await.assert_status_not_found();
+}
+
+/// A name with line breaks stays on one line, so the feed stays valid.
+#[sqlx::test]
+async fn admin_feed_keeps_names_on_one_line(pool: PgPool) {
+    let (admin, _) = create_authed_test_server(pool.clone()).await;
+    let mut body = reservation_json("2026-10-12T15:00:00Z", "2026-10-12T18:00:00Z", false);
+    body.as_object_mut()
+        .unwrap()
+        .insert("full_name".into(), "Äijä\r\nÖhman\rKäkönen, Jr.".into());
+    add_reservation(
+        &pool,
+        &serde_json::from_value(body).unwrap(),
+        EditKey::new().hash(),
+    )
+    .await
+    .unwrap();
+
+    let feed = admin.get(&create_link(&admin).await).await.text();
+    assert!(
+        !feed.replace("\r\n", "").contains('\r'),
+        "lone CR in:\n{feed}"
+    );
+    let summary = ics_lines(&feed)
+        .into_iter()
+        .find(|(n, _)| n == "SUMMARY")
+        .unwrap()
+        .1;
+    assert_eq!(summary, "Äijä Öhman Käkönen\\, Jr. (pending)");
 }

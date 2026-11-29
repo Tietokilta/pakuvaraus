@@ -415,6 +415,17 @@ async fn list_reservations_filters_range_and_cancelled(pool: PgPool) {
     let all: Vec<Value> = server.get("/reservations").await.json();
     assert_eq!(all.len(), 4);
 
+    // An empty or reversed range overlaps nothing, even a reservation around it
+    for range in [
+        "from=2026-10-12T16:00:00Z&to=2026-10-12T16:00:00Z",
+        "from=2026-10-12T17:00:00Z&to=2026-10-12T16:00:00Z",
+    ] {
+        server
+            .get(&format!("/reservations?{range}"))
+            .await
+            .assert_json(&json!([]));
+    }
+
     server
         .get("/reservations?from=yesterday")
         .await

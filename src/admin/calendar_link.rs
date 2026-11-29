@@ -1,5 +1,8 @@
 use askama::Template;
-use axum::response::Html;
+use axum::{
+    http::{HeaderName, header},
+    response::Html,
+};
 use tracing::info;
 
 use crate::{
@@ -15,7 +18,9 @@ struct CalendarLinkTemplate {
 
 /// Creates a new private calendar feed URL for the admin, revoking their old
 /// one. Only its hash is stored, so this page is the only time it is shown.
-pub async fn create_calendar_link(auth_session: AuthenticatedSession) -> AppResult<Html<String>> {
+pub async fn create_calendar_link(
+    auth_session: AuthenticatedSession,
+) -> AppResult<([(HeaderName, &'static str); 1], Html<String>)> {
     let state = &auth_session.session.backend;
     let token = EditKey::new();
     set_calendar_token(&state.db.pool, auth_session.user.id, &token.hash()).await?;
@@ -26,5 +31,9 @@ pub async fn create_calendar_link(auth_session: AuthenticatedSession) -> AppResu
         state.config.base_url.trim_end_matches('/'),
         admin_feed_path(&token)
     );
-    Ok(Html(CalendarLinkTemplate { url }.render()?))
+    // The page holds the secret, so no cache may keep it
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Html(CalendarLinkTemplate { url }.render()?),
+    ))
 }

@@ -38,6 +38,8 @@ pub async fn get_busy_slots(
         WHERE NOT cancelled
             AND ($1::timestamptz IS NULL OR end_time > $1)
             AND ($2::timestamptz IS NULL OR start_time < $2)
+            -- An empty or reversed range overlaps nothing
+            AND ($1::timestamptz IS NULL OR $2::timestamptz IS NULL OR $1 < $2)
         ORDER BY start_time
         "#,
         from,

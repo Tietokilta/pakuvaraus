@@ -28,6 +28,15 @@ pub fn admin_feed_path(token: &EditKey) -> String {
     format!("/calendar/admin/{}.ics", token.as_str())
 }
 
+/// The name as one line. icalendar escapes LF but not CR, and a raw CR breaks
+/// the feed for some calendar apps.
+fn one_line(s: &str) -> String {
+    s.split(['\r', '\n'])
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 const fn status(approved: bool) -> EventStatus {
     if approved {
         EventStatus::Confirmed
@@ -100,7 +109,10 @@ async fn admin_feed(
             Event::with_uid(&format!("reservation-{}@pakuvaraus", r.id))
                 .starts(r.start_time)
                 .ends(r.end_time)
-                .summary(&format!("{}{guild}{pending}", r.full_name.as_str()))
+                .summary(&format!(
+                    "{}{guild}{pending}",
+                    one_line(r.full_name.as_str())
+                ))
                 .description(&description)
                 .status(status(r.approved))
                 .done(),
