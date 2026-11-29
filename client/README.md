@@ -14,25 +14,39 @@ const api = createPakuvarausClient({ baseUrl: "https://pakuvaraus.example" });
 
 const { data, error } = await api.GET("/reservations");
 
-const { response } = await api.POST("/reservations", {
+const { data: created, response } = await api.POST("/reservations", {
   body: reservation satisfies CreateReservation,
 });
 if (!response.ok) {
   // handle the error
 }
+
+// With the key from the confirmation email
+const { data: own } = await api.GET("/reservations/{edit_key}", {
+  params: { path: { edit_key: key } },
+});
+await api.POST("/reservations/{edit_key}/cancel", {
+  params: { path: { edit_key: key } },
+});
 ```
 
-Check `response.ok` after `POST /reservations`, not `error`. A successful
-request has an empty body, so `data` and `error` are both `undefined`. They are
-also both `undefined` for an empty-bodied failure, such as a 404 or 405 from a
-wrong `baseUrl`.
+Check `response.ok`, not `error`. `data` and `error` are both `undefined` for
+an empty-bodied failure, such as a 404 or 405 from a wrong `baseUrl`.
 
-`error` is typed per status: `ErrorResponse` (`{ error: string }`) for 409 and
-500, and a plain-text string for 400, 413, 415 and 422 (axum's body
+`POST /reservations` returns the new reservation as `OwnReservation`: its
+number, times and `status` (`pending`, `approved` or `cancelled`), without
+personal data.
+
+Before 0.2 the body was empty. The server changed, not only the types, so a
+caller still on 0.1.x also gets an object in `data` where it got `undefined`.
+
+`error` is typed per status: `ErrorResponse` (`{ error: string }`) for 404, 409
+and 500, and a plain-text string for 400, 413, 415 and 422 (axum's body
 rejections).
 
-Cancelling isn't part of this API. The confirmation email links to
-pakuvaraus's own HTML cancel page.
+The key is only in the confirmation email; no response contains it. The email
+links to pakuvaraus's own HTML cancel page unless the server sets
+`RESERVATION_PAGE_URL`, see the [main README](../README.md).
 
 ## Building
 

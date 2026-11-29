@@ -38,6 +38,18 @@ pub fn create_test_server(pool: PgPool) -> (TestServer, Arc<TestSender>) {
 }
 
 pub fn create_test_server_with_sender(pool: PgPool, sender: Arc<dyn EmailSender>) -> TestServer {
+    let config = AppConfig {
+        base_url: String::new(),
+        reservation_page_url: None,
+    };
+    create_test_server_with_config(pool, sender, config)
+}
+
+pub fn create_test_server_with_config(
+    pool: PgPool,
+    sender: Arc<dyn EmailSender>,
+    config: AppConfig,
+) -> TestServer {
     let email_service = EmailService {
         sender,
         config: EmailConfig {
@@ -48,9 +60,7 @@ pub fn create_test_server_with_sender(pool: PgPool, sender: Arc<dyn EmailSender>
     let state = AppState {
         db: DbService { pool },
         email: email_service,
-        config: AppConfig {
-            base_url: String::new(),
-        },
+        config,
     };
     let app = pakuvaraus::app(state);
     TestServer::new(app).unwrap()

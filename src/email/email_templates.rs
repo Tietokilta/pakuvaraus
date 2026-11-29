@@ -50,7 +50,7 @@ pub struct ReservationEmail<'a> {
 #[template(path = "email/confirmation_email.html")]
 pub struct ReservationConfirmationEmail<'a> {
     pub reservation: &'a ReservationEmail<'a>,
-    pub cancel_link: String,
+    pub reservation_link: String,
 }
 
 pub async fn send_reservation_email(

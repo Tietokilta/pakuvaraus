@@ -8,7 +8,7 @@ use axum::{
 use tracing::info;
 
 use crate::error::{AppError, AppResult};
-use crate::reservation::{get_reservations_db::get_reservation_item_by_edit_key, types::EditKey};
+use crate::reservation::{get_reservations_db::get_reservation_by_key, types::EditKey};
 use crate::state::app_state::AppState;
 use crate::util::time::format_time;
 
@@ -30,7 +30,7 @@ pub async fn cancel_reservation_page(
 ) -> AppResult<Html<String>> {
     let edit_key = EditKey::parse(&raw_edit_key).ok_or(AppError::NotFound)?;
 
-    let item = get_reservation_item_by_edit_key(&state.db.pool, &edit_key.hash())
+    let item = get_reservation_by_key(&state.db.pool, &edit_key.hash())
         .await?
         .ok_or(AppError::NotFound)?;
 
@@ -51,15 +51,13 @@ pub async fn cancel_reservation(
 
     let edit_key = EditKey::parse(&raw_edit_key).ok_or(AppError::NotFound)?;
 
-    if !crate::reservation::edit_reservation_db::set_cancel_by_key(
+    crate::reservation::edit_reservation_db::set_cancel_by_key(
         &state.db.pool,
         &edit_key.hash(),
         true,
     )
     .await?
-    {
-        return Err(AppError::NotFound);
-    }
+    .ok_or(AppError::NotFound)?;
 
     Ok(Html(CancelledTemplate.render()?))
 }
