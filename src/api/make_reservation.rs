@@ -1,5 +1,5 @@
 use anyhow::Context;
-use axum::extract::{Json, Path, State};
+use axum::extract::{Json, State};
 
 use tracing::{error, info};
 
@@ -9,11 +9,8 @@ use crate::{
         ContractEmail, ReservationConfirmationEmail, ReservationEmail, send_contract_email,
         send_reservation_email,
     },
-    error::{AppError, AppResult},
-    reservation::{
-        edit_reservation_db::set_cancel_by_key,
-        types::{CreateReservation, EditKey},
-    },
+    error::AppResult,
+    reservation::types::{CreateReservation, EditKey},
     state::app_state::AppState,
 };
 
@@ -64,26 +61,11 @@ pub async fn make_reservation(
         &state.email,
         ReservationConfirmationEmail {
             reservation: &reservation_email,
-            cancel_link: cancel_link("", &edit_key),
+            cancel_link: cancel_link(&state.config.base_url, &edit_key),
         },
     )
     .await
     .inspect_err(|err| error!(?err, "failed to send reservation email"));
-
-    Ok(())
-}
-
-pub async fn cancel_reservation(
-    State(state): State<AppState>,
-    Path(raw_edit_key): Path<String>,
-) -> AppResult<()> {
-    info!("Cancel reservation");
-
-    let edit_key = EditKey::parse(&raw_edit_key).ok_or(AppError::NotFound)?;
-
-    if !set_cancel_by_key(&state.db.pool, &edit_key.hash(), true).await? {
-        return Err(AppError::NotFound);
-    }
 
     Ok(())
 }
