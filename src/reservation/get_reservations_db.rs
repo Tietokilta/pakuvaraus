@@ -4,7 +4,9 @@ use sqlx::postgres::PgPool;
 use crate::{
     auth::auth_session::AdminCap,
     db::DbError,
-    reservation::types::{EditKeyHash, Reservation, ReservationItem},
+    reservation::types::{
+        EditKeyHash, OwnReservation, OwnReservationRow, Reservation, ReservationItem,
+    },
 };
 
 pub async fn get_reservations(
@@ -69,14 +71,15 @@ pub async fn get_reservation_by_id(
     Ok(res)
 }
 
-pub async fn get_reservation_item_by_edit_key(
+/// Needs no admin capability: the edit key is the requester's proof of access.
+pub async fn get_reservation_by_key(
     db_pool: &PgPool,
     key: &EditKeyHash,
-) -> Result<Option<ReservationItem>, DbError> {
+) -> Result<Option<OwnReservation>, DbError> {
     let res = sqlx::query_as!(
-        ReservationItem,
+        OwnReservationRow,
         r#"
-        SELECT id, start_time, end_time, internal, approved
+        SELECT id, start_time, end_time, internal, approved, cancelled
         FROM reservations
         WHERE edit_key = $1
         "#,
@@ -84,5 +87,5 @@ pub async fn get_reservation_item_by_edit_key(
     )
     .fetch_optional(db_pool)
     .await?;
-    Ok(res)
+    Ok(res.map(Into::into))
 }

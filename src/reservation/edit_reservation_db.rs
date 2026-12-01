@@ -2,24 +2,27 @@ use sqlx::postgres::PgPool;
 
 use crate::auth::auth_session::AdminCap;
 use crate::db::DbError;
-use crate::reservation::types::EditKeyHash;
+use crate::reservation::types::{EditKeyHash, OwnReservation, OwnReservationRow};
 
+/// Returns the updated reservation, or `None` if no reservation has this key.
 pub async fn set_cancel_by_key(
     db_pool: &PgPool,
     key: &EditKeyHash,
     cancel: bool,
-) -> Result<bool, DbError> {
-    let res = sqlx::query!(
+) -> Result<Option<OwnReservation>, DbError> {
+    let res = sqlx::query_as!(
+        OwnReservationRow,
         r#"
         UPDATE reservations SET cancelled = $2 WHERE edit_key = $1
+        RETURNING id, start_time, end_time, internal, approved, cancelled
         "#,
         key.as_bytes().as_slice(),
         cancel,
     )
-    .execute(db_pool)
+    .fetch_optional(db_pool)
     .await?;
 
-    Ok(res.rows_affected() == 1)
+    Ok(res.map(Into::into))
 }
 
 pub async fn set_cancel_by_id(

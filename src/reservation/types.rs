@@ -89,6 +89,75 @@ pub struct ReservationItem {
     pub approved: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ReservationStatus {
+    /// Waiting for an admin to approve it
+    Pending,
+    Approved,
+    Cancelled,
+}
+
+/// A reservation as its requester sees it. It holds no personal data, so it is
+/// safe to show to anyone who has the edit key.
+#[derive(Serialize, ToSchema)]
+pub struct OwnReservation {
+    /// Reservation number, for referring to it when contacting the van manager
+    pub id: i32,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    /// Reserved for guild use rather than a member's personal use
+    pub internal: bool,
+    pub status: ReservationStatus,
+}
+
+impl ReservationStatus {
+    const fn of(approved: bool, cancelled: bool) -> Self {
+        if cancelled {
+            Self::Cancelled
+        } else if approved {
+            Self::Approved
+        } else {
+            Self::Pending
+        }
+    }
+}
+
+impl From<Reservation> for OwnReservation {
+    fn from(r: Reservation) -> Self {
+        Self {
+            id: r.id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            internal: r.internal,
+            status: ReservationStatus::of(r.approved, r.cancelled),
+        }
+    }
+}
+
+/// The columns the queries by edit key read. They leave out the name and the
+/// email, which only admins may read, so a key never gives access to them.
+pub struct OwnReservationRow {
+    pub id: i32,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    pub internal: bool,
+    pub approved: bool,
+    pub cancelled: bool,
+}
+
+impl From<OwnReservationRow> for OwnReservation {
+    fn from(r: OwnReservationRow) -> Self {
+        Self {
+            id: r.id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            internal: r.internal,
+            status: ReservationStatus::of(r.approved, r.cancelled),
+        }
+    }
+}
+
 //Overlaps
 
 #[derive(Copy, Clone)]

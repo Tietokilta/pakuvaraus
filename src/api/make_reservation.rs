@@ -10,23 +10,15 @@ use crate::{
         send_reservation_email,
     },
     error::{AppResult, ErrorResponse},
-    reservation::types::{CreateReservation, EditKey},
+    reservation::types::{CreateReservation, EditKey, OwnReservation},
     state::app_state::AppState,
 };
-
-pub fn cancel_link(base: &str, key: &EditKey) -> String {
-    format!(
-        "{}/reservations/cancel/{}",
-        base.trim_end_matches('/'),
-        key.as_str()
-    )
-}
 
 /// Request a reservation.
 ///
 /// Generates the rental contract, emails it to the approver, and emails the
-/// requester a confirmation with a cancel link. The reservation stays pending
-/// until an admin approves it.
+/// requester a confirmation with a link for viewing and cancelling it. The
+/// reservation stays pending until an admin approves it.
 #[utoipa::path(
     post,
     operation_id = "createReservation",
@@ -34,7 +26,7 @@ pub fn cancel_link(base: &str, key: &EditKey) -> String {
     tag = "reservations",
     request_body = CreateReservation,
     responses(
-        (status = OK, description = "Reservation requested. The response body is empty."),
+        (status = OK, description = "Reservation requested; it is pending until an admin approves it", body = OwnReservation),
         (status = BAD_REQUEST, description = "The body is not valid JSON", body = String, content_type = "text/plain"),
         (status = CONFLICT, description = "The time overlaps another reservation", body = ErrorResponse),
         (status = PAYLOAD_TOO_LARGE, description = "The body is larger than the server accepts", body = String, content_type = "text/plain"),
@@ -46,7 +38,7 @@ pub fn cancel_link(base: &str, key: &EditKey) -> String {
 pub async fn make_reservation(
     State(state): State<AppState>,
     Json(payload): Json<CreateReservation>,
-) -> AppResult<()> {
+) -> AppResult<Json<OwnReservation>> {
     info!("Make reservation");
 
     let contract_bytes = tokio::task::spawn_blocking({
@@ -59,7 +51,7 @@ pub async fn make_reservation(
 
     // TODO: what if adding reservation works, but email fails?
     let edit_key = EditKey::new();
-    crate::reservation::add_reservation_db::add_reservation(
+    let reservation = crate::reservation::add_reservation_db::add_reservation(
         &state.db.pool,
         &payload,
         edit_key.hash(),
@@ -82,11 +74,11 @@ pub async fn make_reservation(
         &state.email,
         ReservationConfirmationEmail {
             reservation: &reservation_email,
-            cancel_link: cancel_link(&state.config.base_url, &edit_key),
+            reservation_link: state.config.reservation_link(&edit_key),
         },
     )
     .await
     .inspect_err(|err| error!(?err, "failed to send reservation email"));
 
-    Ok(())
+    Ok(Json(reservation.into()))
 }

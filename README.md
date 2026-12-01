@@ -95,6 +95,12 @@ curl 'http://127.0.0.1:3000/reservations'
 curl 'http://127.0.0.1:3000/reservations?from=2025-10-20T00:00:00Z&to=2025-10-27T00:00:00Z'
 ```
 
+### Viewing and cancelling a reservation
+
+The confirmation email holds a key. With it, `GET /reservations/{key}` returns the reservation's times and status (`pending`, `approved` or `cancelled`) without personal data, and `POST /reservations/{key}/cancel` cancels it.
+
+The email links to pakuvaraus's own cancel page, `<BASE_URL>/reservations/cancel/<key>`. Set `RESERVATION_PAGE_URL` to link to a page on the guild website instead: the link becomes `<RESERVATION_PAGE_URL>/<key>`, and that page uses the two endpoints above.
+
 ## Calendar feeds
 
 - `/calendar.ics` is public and has the same reserved times as `GET /reservations`, without personal data.
