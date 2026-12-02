@@ -1,15 +1,10 @@
 name: Release
-# Everything that ships from main: run the checks, then build and push the
-# Docker image and deploy it to Azure. Only pushes to main ship anything.
 on:
   push:
     branches:
       - main
 
-# Runs queue instead of cancelling each other, so a newer push never stops a
-# push or deploy halfway. GitHub keeps at most one pending run per group: when
-# a third push arrives while one run is in progress and another is waiting,
-# the waiting run is replaced by the newer one, which ships its commits too.
+# Queue instead of cancelling, so a push or deploy never stops halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -27,22 +22,17 @@ jobs:
     secrets:
       CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-  # Publishes the API client to npm when its packed contents differ from the
-  # latest published version, as the next patch version. Major and minor come
-  # from client/package.json. Uses npm trusted publishing (OIDC), so no npm
-  # token is stored in the repository. Waits for the Azure deploy, so npm
-  # never gets a client for an API that production doesn't serve yet.
+  # Publishes a new patch when the packed client changes. Waits for the deploy,
+  # so npm never gets a client for an API production doesn't serve yet.
   publish-client:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [deploy]
     name: Publish API client to npm
     runs-on: ubuntu-latest
-    # npm's trusted publisher requires this environment, and the environment
-    # only allows main. Without it, any job in release.yml with id-token:
-    # write, such as the Azure deploy job, could publish.
+    # npm's trusted publisher requires this main-only environment, so other
+    # jobs with id-token: write cannot publish.
     environment: npm-publish
     permissions:
-      # npm trusted publishing uses OIDC
       id-token: write
       contents: read
     concurrency:
@@ -72,8 +62,7 @@ jobs:
         run: |
           name=$(node -p 'require("./package.json").name')
           line=$(node -p 'require("./package.json").version.split(".").slice(0, 2).join(".")')
-          # Latest published patch in this major.minor line, empty if none
-          # (an unpublished package prints an `{ "error": ... }` object instead)
+          # An unpublished package prints an `{ "error": ... }` object
           latest=$({ npm view "$name" versions --json 2>/dev/null || true; } | LINE="$line" node -e '
             const input = require("node:fs").readFileSync(0, "utf8").trim() || "[]";
             const prefix = process.env.LINE + ".";
@@ -87,7 +76,6 @@ jobs:
           if [ -z "$latest" ]; then
             next="$line.0"
           else
-            # Compare the packed contents, ignoring the version field
             unpack() {
               mkdir -p "$2"
               tar xzf "$(npm pack "$1" --pack-destination "$2" --silent | tail -1 | sed "s|^|$2/|")" -C "$2"
@@ -107,10 +95,8 @@ jobs:
             next="$line.$((latest + 1))"
           fi
 
-          # Runs are serialized but not ordered, and a rerun of an old run would
-          # publish older contents as the newest patch. Only publish from the
-          # commit that is main right now.
-          # A failed lookup fails the job, so it can be retried
+          # A rerun of an old run would publish older contents as the newest
+          # patch, so only publish from the current main.
           remote=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main)
           main=${remote%%$'\t'*}
           if [ "$main" != "$GITHUB_SHA" ]; then
@@ -161,7 +147,6 @@ jobs:
     name: Deploy to Azure
     runs-on: ubuntu-latest
     needs: docker-build-and-push
-    # One deploy to the app at a time, never cancelled halfway.
     concurrency:
       group: deploy-tik-pakuvaraus-prod
       cancel-in-progress: false
@@ -180,5 +165,3 @@ jobs:
         with:
           app-name: tik-pakuvaraus-prod
           images: "${{ env.docker_tag_prefix }}/${{ env.docker_image_name }}:sha-${{ github.sha }}"
-      # No post-deploy wait: the app exposes no health or version endpoint
-      # that reports the commit it serves.
