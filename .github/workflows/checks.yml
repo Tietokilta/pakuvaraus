@@ -1,7 +1,4 @@
 name: Checks
-# Runs `nix flake check` and builds the Docker image on pull requests.
-# release.yml also calls it, so everything that ships from main has passed the
-# same checks first.
 on:
   pull_request:
   workflow_call:
@@ -9,9 +6,7 @@ on:
       CACHIX_AUTH_TOKEN:
         required: false
 
-# A newer push to a pull request cancels its older run. When release.yml calls
-# this workflow, the group is unique to the calling run, so nothing is
-# cancelled or held back by another release run.
+# Runs called from release.yml get a unique group, so they are never cancelled.
 concurrency:
   group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -34,13 +29,11 @@ jobs:
         uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: pakuvaraus
-          # Restores everywhere, pushes only from the default branch.
           authToken: "${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && secrets.CACHIX_AUTH_TOKEN || '' }}"
           skipPush: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
 
       - name: Run flake checks
         run: nix flake check -L
 
-      # The image release.yml ships, so a change that breaks it fails here.
       - name: Build Docker image
         run: nix build .#docker --print-build-logs
