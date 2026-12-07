@@ -40,7 +40,7 @@ dotenv = "0.15"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10.4"
 password-auth = "1.0.0"
-reqwest = { version = "0.12.24", default-features = false, features = ["multipart", "rustls-tls",] }
+reqwest = { version = "0.13.0", default-features = false, features = ["multipart", "rustls-tls",] }
 tower = "0.5.2"
 tower-http = { version = "0.5", features = ["fs", "trace"] }
 tower-sessions = "0.14"
