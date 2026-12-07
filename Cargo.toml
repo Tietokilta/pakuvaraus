@@ -47,7 +47,7 @@ tower-sessions = "0.14"
 thiserror = "2.0.0"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
 tracing = "0.1.41"
-askama = "0.14.0"
+askama = "0.16.0"
 async-trait = "0.1.91"
 typst = "0.15.1"
 typst-pdf = "0.15.1"
