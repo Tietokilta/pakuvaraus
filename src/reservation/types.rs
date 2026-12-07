@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 use crate::{
     domain::{Address, Email, FullName, Phone, RawTimeRange, TimeRange},
     email::email_templates::ReservationEmail,
+    util::time::format_time,
 };
 use std::ops::Deref;
 
@@ -68,7 +69,8 @@ impl<'a> From<&'a CreateReservation> for ReservationEmail<'a> {
             email: &value.email,
             name: &value.full_name,
             phone_number: &value.phone_number,
-            timerange: &value.time,
+            start_time: format_time(value.time.start()),
+            end_time: format_time(value.time.end()),
             used_outside_finland: value.used_outside_finland,
         }
     }
