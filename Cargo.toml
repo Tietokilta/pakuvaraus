@@ -64,7 +64,7 @@ utoipa-axum = "0.3"
 icalendar = { version = "0.17.17", default-features = false }
 
 [dev-dependencies]
-axum-test = "18.2.1" # highest supported by axum 0.8.5
+axum-test = "21.0.0" # highest supported by axum 0.8.5
 pdf-extract = "0.12.1"
 pakuvaraus = { path = ".", features = ["test-utils"] }
 
